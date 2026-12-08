@@ -324,8 +324,9 @@ test('Config membaca MMU_SPREADSHEET_ID dari Script Properties dan tidak ada ID 
   assert.equal(Config.mmuGetSpreadsheetId(emptyProps), 'SYNTHETIC_SPREADSHEET_12345');
 
   const srcDir = path.join(process.cwd(), 'src');
-  for (const file of fs.readdirSync(srcDir)) {
-    const content = fs.readFileSync(path.join(srcDir, file), 'utf8');
+  for (const entry of fs.readdirSync(srcDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const content = fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8');
     assert.doesNotMatch(content, /openById\(\s*['"][A-Za-z0-9_-]{20,}['"]\s*\)/);
     assert.doesNotMatch(content, /['"]scriptId['"]\s*:\s*['"][A-Za-z0-9_-]{20,}['"]/);
     assert.doesNotMatch(content, /[a-z0-9._%+-]+@dahana\.id/i);

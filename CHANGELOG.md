@@ -4,6 +4,13 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 3 — UI Shell & Role Dashboards (2026-12-08)
+- Menambahkan app shell responsif (*mobile-first*) & tema **Industrial Integrity** (`#1B263B`, `#F8F9FF`, Inter) pada `src/Index.html` dan `src/Styles.html`.
+- Menambahkan komponen parsial: `src/partials/Login.html`, `src/partials/DashboardManager.html`, `src/partials/DashboardOfficer.html`, dan `src/partials/DashboardTechnician.html`.
+- Menambahkan `src/Scripts.html` dengan navigasi spesifik peran (Manager, Officer, Teknisi), data sintetis statis Stage 3, kartu tugas reusable, serta pratinjau state `Normal`, `Loading`, `Kosong`, dan `Error`.
+- Memperbarui `src/Code.gs` untuk merender `Index.html` via `HtmlService.createTemplateFromFile` + `include()`.
+- Menambahkan uji struktur & komponen UI `tests/stage3-ui.test.mjs`.
+
 ### Stage 2 — Authentication & Role-Based Access (2026-12-08)
 - Memperbarui `src/appsscript.json` dengan scope `script.send_mail` dan akses Web App `ANYONE` (dilindungi sesi server-side).
 - Memperbarui `src/Config.gs` dengan helper `mmuSha256Hex`, `mmuConstantTimeEqual`, `mmuNormalizeBoolean`, `mmuNormalizeEmail`, dan pengelolaan `MMU_AUTH_PEPPER` di Script Properties.

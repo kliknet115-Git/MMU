@@ -1,0 +1,40 @@
+<section id="loginShell" class="login-wrapper">
+  <div class="login-card">
+    <span class="brand-pill">MMU • MAINTENANCE MONITORING UPDATE</span>
+    <h1>Masuk ke MMU</h1>
+    <p class="login-subtitle">
+      Gunakan email terdaftar Anda. Kode verifikasi (OTP) akan dikirim ke email untuk menjaga keamanan akses.
+    </p>
+
+    <div id="loginStepEmail">
+      <label class="field-label" for="loginEmailInput">Email Kerja / Terdaftar</label>
+      <input
+        id="loginEmailInput"
+        class="input"
+        type="email"
+        placeholder="nama@perusahaan.co.id atau nama@gmail.com"
+        autocomplete="email"
+      />
+      <button id="btnSendOtp" type="button" class="btn btn-primary btn-full" onclick="MMU.auth.requestOtp()">
+        Kirim Kode OTP
+      </button>
+    </div>
+
+    <div id="loginStepOtp" hidden style="margin-top: 16px;">
+      <label class="field-label" for="loginOtpInput">Kode OTP (6 digit)</label>
+      <input
+        id="loginOtpInput"
+        class="input"
+        type="text"
+        maxlength="6"
+        inputmode="numeric"
+        placeholder="Masukkan 6 digit kode OTP"
+      />
+      <button id="btnVerifyOtp" type="button" class="btn btn-navy btn-full" onclick="MMU.auth.verifyOtp()">
+        Verifikasi &amp; Masuk
+      </button>
+    </div>
+
+    <div id="loginAlert" class="alert-inline" hidden role="status"></div>
+  </div>
+</section>

@@ -8,9 +8,20 @@
  * @return {GoogleAppsScript.HTML.HtmlOutput}
  */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('AuthVerify')
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
     .setTitle('MMU — Maintenance Monitoring Update')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/**
+ * Helper template GAS untuk menyertakan file HTML/CSS/JS parsial.
+ * @param {string} filename
+ * @return {string}
+ */
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
 /**

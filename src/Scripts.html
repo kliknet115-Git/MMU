@@ -1,0 +1,768 @@
+<script>
+  (function () {
+    var STORAGE_KEY = 'mmu_session_token';
+
+    var NAV_BY_ROLE = {
+      MANAGER: [
+        { id: 'overview', label: 'Ringkasan', badge: '3' },
+        { id: 'targets', label: 'Target', badge: '' },
+        { id: 'tasks', label: 'Tugas', badge: '' },
+        { id: 'blockers', label: 'Hambatan', badge: '2' },
+        { id: 'performance', label: 'Kinerja', badge: '' },
+        { id: 'reviews', label: 'Evaluasi', badge: '' },
+        { id: 'settings', label: 'Pengaturan', badge: '' }
+      ],
+      OFFICER: [
+        { id: 'overview', label: 'Ringkasan Tim', badge: '4' },
+        { id: 'team_tasks', label: 'Tugas Tim', badge: '' },
+        { id: 'my_work', label: 'Kerja Saya', badge: '' },
+        { id: 'blockers', label: 'Hambatan', badge: '2' },
+        { id: 'reports', label: 'Laporan', badge: '' },
+        { id: 'reviews', label: 'Evaluasi', badge: '' }
+      ],
+      TECHNICIAN: [
+        { id: 'my_work', label: 'Kerja Saya', badge: '4' },
+        { id: 'my_targets', label: 'Target Saya', badge: '' },
+        { id: 'report_abnormality', label: 'Lapor Abnormalitas', badge: '' },
+        { id: 'my_performance', label: 'Kinerja Saya', badge: '' },
+        { id: 'profile', label: 'Profil', badge: '' }
+      ]
+    };
+
+    var MOCK_DATA = {
+      manager: {
+        kpis: [
+          { label: 'Tugas Aktif Departemen', value: '28', note: '18 mekanikal • 10 elektrikal', tone: 'kpi-accent' },
+          { label: 'Terlambat (Overdue)', value: '3', note: '1 tugas > 2 hari terlambat', tone: 'kpi-danger' },
+          { label: 'Hambatan Butuh Keputusan', value: '2', note: '1 vendor • 1 izin kerja', tone: 'kpi-warn' },
+          { label: 'Pencapaian Target Bulan Ini', value: '74%', note: '2 dari 3 target sesuai jadwal', tone: 'kpi-ok' }
+        ],
+        exceptionTasks: [
+          {
+            task_id: 'TSK-104',
+            title: 'Perbaikan Kebocoran Seal Pompa P-204',
+            equipment_location: 'Pump House B • P-204',
+            priority: 'CRITICAL',
+            status: 'BLOCKED',
+            overdue: true,
+            due_wib: '07 Des 2026, 16:00 WIB',
+            pic_name: 'Teknisi Sintetis A',
+            next_action: 'Putuskan eskalasi sparepart darurat'
+          },
+          {
+            task_id: 'TSK-108',
+            title: 'Kalibrasi Sensor Tekanan Boiler B-01',
+            equipment_location: 'Boiler Area • B-01',
+            priority: 'HIGH',
+            status: 'IN_PROGRESS',
+            overdue: true,
+            due_wib: '08 Des 2026, 09:00 WIB',
+            pic_name: 'Teknisi Sintetis B',
+            next_action: 'Pantau penyelesaian hari ini'
+          }
+        ],
+        blockers: [
+          {
+            blocker_id: 'BLK-021',
+            title: 'Mechanical Seal 45mm kosong di gudang',
+            owner: 'Officer Mekanik (Sintetis)',
+            impact: 'Pompa P-204 tidak dapat dioperasikan',
+            expected_wib: '09 Des 2026',
+            status: 'ESCALATED'
+          },
+          {
+            blocker_id: 'BLK-022',
+            title: 'Menunggu jadwal isolasi LOTO Panel Utama',
+            owner: 'Officer Elektrik (Sintetis)',
+            impact: 'Inspeksi MCC-01 tertunda 1 hari',
+            expected_wib: '09 Des 2026',
+            status: 'IN_PROGRESS'
+          }
+        ],
+        targets: [
+          {
+            title: 'Kepatuhan PM Mekanikal Desember',
+            owner: 'Officer Mekanik',
+            method: 'Persentase (Target: 95%)',
+            actualLabel: '82% tercapai',
+            percent: 82,
+            atRisk: false
+          },
+          {
+            title: 'Inspeksi Panel & Termografi MCC',
+            owner: 'Officer Elektrik',
+            method: 'Numerik (Target: 20 panel)',
+            actualLabel: '11 / 20 panel (Berisiko)',
+            percent: 55,
+            atRisk: true
+          },
+          {
+            title: 'Penutupan Temuan Abnormalitas Kritis',
+            owner: 'Officer Utilitas',
+            method: 'Completion (Target: 8 deliverable)',
+            actualLabel: '7 / 8 selesai',
+            percent: 88,
+            atRisk: false
+          }
+        ],
+        approvals: [
+          {
+            title: 'Permintaan Revisi Deadline TSK-104 (+2 hari)',
+            meta: 'Diajukan oleh Officer Mekanik • Alasan: Menunggu pengiriman seal',
+            badge: 'PERLU KEPUTUSAN'
+          },
+          {
+            title: 'Review Mingguan Tim Mekanik & Elektrik (W49)',
+            meta: 'Siap ditinjau • 22 tugas terverifikasi minggu ini',
+            badge: 'SIAP REVIEW'
+          }
+        ]
+      },
+      officer: {
+        kpis: [
+          { label: 'Beban Tugas Tim Aktif', value: '14', note: '6 teknisi aktif di tim', tone: 'kpi-accent' },
+          { label: 'Jatuh Tempo Hari Ini', value: '4', note: '2 sedang dikerjakan', tone: 'kpi-warn' },
+          { label: 'Belum Diakui (Open)', value: '2', note: 'Perlu konfirmasi PIC', tone: 'kpi-danger' },
+          { label: 'Menunggu Verifikasi Anda', value: '3', note: 'Sudah disubmit teknisi', tone: 'kpi-ok' }
+        ],
+        toVerify: [
+          {
+            task_id: 'TSK-201',
+            title: 'Penggantian V-Belt Blower Exhaust E-03',
+            equipment_location: 'Warehouse • Exhaust E-03',
+            priority: 'HIGH',
+            status: 'SUBMITTED',
+            overdue: false,
+            due_wib: '08 Des 2026, 15:00 WIB',
+            pic_name: 'Teknisi Sintetis A',
+            next_action: 'Periksa bukti & verifikasi'
+          },
+          {
+            task_id: 'TSK-203',
+            title: 'Pembersihan Filter Udara Kompresor C-02',
+            equipment_location: 'Compressor Room • C-02',
+            priority: 'NORMAL',
+            status: 'SUBMITTED',
+            overdue: false,
+            due_wib: '08 Des 2026, 16:30 WIB',
+            pic_name: 'Teknisi Sintetis C',
+            next_action: 'Periksa checklist & foto'
+          }
+        ],
+        attention: [
+          {
+            task_id: 'TSK-205',
+            title: 'Pengecekan Vibrasi Motor Conveyor M-07',
+            equipment_location: 'Line Produksi 1 • M-07',
+            priority: 'HIGH',
+            status: 'OPEN',
+            overdue: false,
+            due_wib: '08 Des 2026, 14:00 WIB',
+            pic_name: 'Teknisi Sintetis B',
+            next_action: 'Tindak lanjuti (belum diakui)'
+          },
+          {
+            task_id: 'TSK-198',
+            title: 'Perbaikan Valve Drain Tangki T-12',
+            equipment_location: 'Tank Farm • T-12',
+            priority: 'NORMAL',
+            status: 'IN_PROGRESS',
+            overdue: true,
+            due_wib: '07 Des 2026, 17:00 WIB',
+            pic_name: 'Teknisi Sintetis A',
+            next_action: 'Cek progres keterlambatan'
+          }
+        ],
+        blockers: [
+          {
+            blocker_id: 'BLK-021',
+            title: 'Kunci LOTO tambahan diperlukan untuk area Conveyor',
+            owner: 'Officer Mekanik',
+            impact: 'Menunda pekerjaan isolasi motor M-07',
+            expected_wib: '08 Des 2026',
+            status: 'IN_PROGRESS'
+          }
+        ],
+        schedule: [
+          {
+            task_id: 'TSK-209',
+            title: 'Inspeksi Harian Pompa Hydrant',
+            equipment_location: 'Utility • Fire Pump',
+            priority: 'NORMAL',
+            status: 'ACKNOWLEDGED',
+            overdue: false,
+            due_wib: '09 Des 2026, 11:00 WIB',
+            pic_name: 'Teknisi Sintetis C',
+            next_action: 'Terjadwal besok'
+          }
+        ]
+      },
+      technician: {
+        nextTask: {
+          task_id: 'TSK-301',
+          title: 'Perbaikan Guard & Pengecekan Bearing Pompa P-101',
+          equipment_location: 'Pump House A • P-101',
+          priority: 'HIGH',
+          status: 'REWORK',
+          overdue: false,
+          due_wib: '08 Des 2026, 16:00 WIB',
+          pic_name: 'Anda (PIC Utama)',
+          rework_note: 'Catatan Officer: Tambahkan foto kekencangan baut kopling setelah LOTO dilepas.',
+          next_action: 'Perbaiki & Kirim Ulang'
+        },
+        kpis: [
+          { label: 'Jatuh Tempo Hari Ini', value: '2', note: '1 perlu perbaikan (rework)', tone: 'kpi-danger' },
+          { label: 'Sedang Dikerjakan', value: '1', note: 'Update progres berkala', tone: 'kpi-accent' },
+          { label: 'Terhambat', value: '1', note: 'Menunggu dukungan material', tone: 'kpi-warn' },
+          { label: 'Terverifikasi Minggu Ini', value: '5', note: 'Skor ketepatan waktu baik', tone: 'kpi-ok' }
+        ],
+        tasks: [
+          {
+            task_id: 'TSK-301',
+            group: 'today',
+            title: 'Perbaikan Guard & Pengecekan Bearing Pompa P-101',
+            equipment_location: 'Pump House A • P-101',
+            priority: 'HIGH',
+            status: 'REWORK',
+            overdue: false,
+            due_wib: '08 Des 2026, 16:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Perbaiki & Kirim Ulang'
+          },
+          {
+            task_id: 'TSK-302',
+            group: 'in_progress',
+            title: 'PM Pengecekan Belt & Pulley Kompresor K-04',
+            equipment_location: 'Compressor Room • K-04',
+            priority: 'NORMAL',
+            status: 'IN_PROGRESS',
+            overdue: false,
+            due_wib: '08 Des 2026, 17:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Update Progres / Submit'
+          },
+          {
+            task_id: 'TSK-304',
+            group: 'blocked',
+            title: 'Penggantian Gasket Flange Pipa Steam S-02',
+            equipment_location: 'Boiler Area • Line S-02',
+            priority: 'HIGH',
+            status: 'BLOCKED',
+            overdue: true,
+            due_wib: '07 Des 2026, 15:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Lihat Status Hambatan'
+          },
+          {
+            task_id: 'TSK-306',
+            group: 'upcoming',
+            title: 'Inspeksi Rutin Panel Pompa Sump Pit',
+            equipment_location: 'Area Utilitas • Sump Pit',
+            priority: 'LOW',
+            status: 'OPEN',
+            overdue: false,
+            due_wib: '10 Des 2026, 10:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Akui Tugas (Acknowledge)'
+          },
+          {
+            task_id: 'TSK-299',
+            group: 'submitted',
+            title: 'Pelumasan Gearbox Conveyor C-01',
+            equipment_location: 'Line 1 • C-01',
+            priority: 'NORMAL',
+            status: 'SUBMITTED',
+            overdue: false,
+            due_wib: '08 Des 2026, 11:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Menunggu Verifikasi Officer'
+          },
+          {
+            task_id: 'TSK-295',
+            group: 'verified',
+            title: 'Pembersihan Strainer Cooling Water CW-03',
+            equipment_location: 'Cooling Tower • CW-03',
+            priority: 'NORMAL',
+            status: 'VERIFIED',
+            overdue: false,
+            due_wib: '06 Des 2026, 16:00 WIB',
+            pic_name: 'Anda',
+            next_action: 'Selesai Terverifikasi'
+          }
+        ]
+      }
+    };
+
+    var state = {
+      user: null,
+      challengeId: '',
+      activeTab: 'overview',
+      viewState: 'normal',
+      techFilter: 'all',
+      isLocalPreview: Boolean(window.__MMU_LOCAL_PREVIEW__)
+    };
+
+    function esc(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      var box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.hidden = false;
+      clearTimeout(window.__mmuToastTimer);
+      window.__mmuToastTimer = setTimeout(function () {
+        box.hidden = true;
+      }, 3200);
+    }
+
+    function statusChip(status) {
+      var map = {
+        OPEN: ['Belum Diakui', 'chip-status-open'],
+        ACKNOWLEDGED: ['Diakui', 'chip-status-open'],
+        IN_PROGRESS: ['Dikerjakan', 'chip-status-progress'],
+        BLOCKED: ['Terhambat', 'chip-status-blocked'],
+        SUBMITTED: ['Menunggu Verifikasi', 'chip-status-submitted'],
+        VERIFIED: ['Terverifikasi', 'chip-status-verified'],
+        REWORK: ['Perlu Perbaikan', 'chip-status-rework']
+      };
+      var entry = map[status] || [status, 'chip-status-open'];
+      return '<span class="chip ' + entry[1] + '">' + esc(entry[0]) + '</span>';
+    }
+
+    function priorityChip(prio) {
+      var map = {
+        CRITICAL: ['Kritis', 'chip-prio-critical'],
+        HIGH: ['Tinggi', 'chip-prio-high'],
+        NORMAL: ['Normal', 'chip-prio-normal'],
+        LOW: ['Rendah', 'chip-prio-low']
+      };
+      var entry = map[prio] || [prio, 'chip-prio-normal'];
+      return '<span class="chip ' + entry[1] + '">' + esc(entry[0]) + '</span>';
+    }
+
+    function renderTaskCard(task, showBlockerBtn) {
+      var cls = 'task-card' + (task.overdue ? ' is-overdue' : '');
+      var overdueChip = task.overdue ? '<span class="chip chip-overdue">Terlambat</span>' : '';
+      var blockerBtn = showBlockerBtn
+        ? '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.ui.previewAction(\'Lapor Hambatan\', \'' + esc(task.task_id) + '\')">Lapor Hambatan</button>'
+        : '';
+
+      return (
+        '<article class="' + cls + '">' +
+          '<div class="task-card-top">' +
+            '<h3 class="task-card-title">' + esc(task.title) + '</h3>' +
+            '<span style="font-size:11px;color:var(--muted);white-space:nowrap;">' + esc(task.task_id) + '</span>' +
+          '</div>' +
+          '<div class="task-card-loc">' + esc(task.equipment_location) + '</div>' +
+          '<div class="task-card-badges">' +
+            statusChip(task.status) +
+            priorityChip(task.priority) +
+            overdueChip +
+          '</div>' +
+          '<div class="task-card-footer">' +
+            '<div><strong>PIC:</strong> ' + esc(task.pic_name) + ' • <strong>Batas:</strong> ' + esc(task.due_wib) + '</div>' +
+            '<div class="task-card-actions">' +
+              blockerBtn +
+              '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.ui.previewAction(\'' + esc(task.next_action) + '\', \'' + esc(task.task_id) + '\')">' +
+                esc(task.next_action) +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+        '</article>'
+      );
+    }
+
+    function renderKpis(containerId, items) {
+      document.getElementById(containerId).innerHTML = items.map(function (k) {
+        return (
+          '<div class="kpi-card ' + esc(k.tone) + '">' +
+            '<div class="kpi-label">' + esc(k.label) + '</div>' +
+            '<div class="kpi-value">' + esc(k.value) + '</div>' +
+            '<div class="kpi-note">' + esc(k.note) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function renderManagerDashboard() {
+      var d = MOCK_DATA.manager;
+      renderKpis('mgrKpiGrid', d.kpis);
+      document.getElementById('mgrExceptionTasks').innerHTML = d.exceptionTasks.map(function (t) {
+        return renderTaskCard(t, false);
+      }).join('');
+      document.getElementById('mgrBlockersList').innerHTML = d.blockers.map(function (b) {
+        return (
+          '<article class="task-card">' +
+            '<div class="task-card-top"><h3 class="task-card-title">' + esc(b.title) + '</h3><span class="chip chip-status-blocked">' + esc(b.status) + '</span></div>' +
+            '<div class="task-card-loc">Dampak: ' + esc(b.impact) + '</div>' +
+            '<div class="task-card-footer"><span>PIC: ' + esc(b.owner) + ' • Target selesai: ' + esc(b.expected_wib) + '</span>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.ui.previewAction(\'Tinjau Hambatan\', \'' + esc(b.blocker_id) + '\')">Tinjau</button></div>' +
+          '</article>'
+        );
+      }).join('');
+      document.getElementById('mgrTargetProgress').innerHTML = d.targets.map(function (tg) {
+        return (
+          '<div class="target-row">' +
+            '<div class="target-row-head"><span>' + esc(tg.title) + '</span><span>' + esc(tg.actualLabel) + '</span></div>' +
+            '<div class="target-row-meta">' + esc(tg.owner) + ' • ' + esc(tg.method) + '</div>' +
+            '<div class="progress-track"><div class="progress-fill ' + (tg.atRisk ? 'at-risk' : '') + '" style="width:' + tg.percent + '%;"></div></div>' +
+          '</div>'
+        );
+      }).join('');
+      document.getElementById('mgrApprovalsList').innerHTML = d.approvals.map(function (a) {
+        return (
+          '<article class="task-card">' +
+            '<div class="task-card-top"><h3 class="task-card-title">' + esc(a.title) + '</h3><span class="chip chip-prio-high">' + esc(a.badge) + '</span></div>' +
+            '<div class="task-card-loc">' + esc(a.meta) + '</div>' +
+          '</article>'
+        );
+      }).join('');
+    }
+
+    function renderOfficerDashboard() {
+      var d = MOCK_DATA.officer;
+      renderKpis('ofcKpiGrid', d.kpis);
+      document.getElementById('ofcVerifyList').innerHTML = d.toVerify.map(function (t) { return renderTaskCard(t, false); }).join('');
+      document.getElementById('ofcAttentionList').innerHTML = d.attention.map(function (t) { return renderTaskCard(t, false); }).join('');
+      document.getElementById('ofcBlockersList').innerHTML = d.blockers.map(function (b) {
+        return (
+          '<article class="task-card">' +
+            '<div class="task-card-top"><h3 class="task-card-title">' + esc(b.title) + '</h3><span class="chip chip-status-blocked">' + esc(b.status) + '</span></div>' +
+            '<div class="task-card-loc">Dampak: ' + esc(b.impact) + '</div>' +
+            '<div class="task-card-footer"><span>Owner: ' + esc(b.owner) + ' • Target: ' + esc(b.expected_wib) + '</span></div>' +
+          '</article>'
+        );
+      }).join('');
+      document.getElementById('ofcTeamScheduleList').innerHTML = d.schedule.map(function (t) { return renderTaskCard(t, false); }).join('');
+    }
+
+    function renderTechnicianDashboard() {
+      var d = MOCK_DATA.technician;
+      var hero = d.nextTask;
+      document.getElementById('techNextHero').innerHTML = (
+        '<div class="next-action-kicker">APA YANG HARUS SAYA KERJAKAN BERIKUTNYA?</div>' +
+        '<h2 class="next-action-title">' + esc(hero.title) + '</h2>' +
+        '<div class="next-action-meta">' +
+          esc(hero.equipment_location) + ' • Batas: ' + esc(hero.due_wib) +
+          (hero.rework_note ? '<br><strong>' + esc(hero.rework_note) + '</strong>' : '') +
+        '</div>' +
+        '<div class="task-card-actions">' +
+          '<button type="button" class="btn btn-primary" onclick="MMU.ui.previewAction(\'' + esc(hero.next_action) + '\', \'' + esc(hero.task_id) + '\')">' +
+            esc(hero.next_action) +
+          '</button>' +
+          '<button type="button" class="btn btn-outline" onclick="MMU.ui.previewAction(\'Lapor Hambatan\', \'' + esc(hero.task_id) + '\')">' +
+            'Lapor Hambatan' +
+          '</button>' +
+        '</div>'
+      );
+
+      renderKpis('techKpiGrid', d.kpis);
+
+      var filters = [
+        { id: 'all', label: 'Semua (6)' },
+        { id: 'today', label: 'Hari Ini' },
+        { id: 'upcoming', label: 'Mendatang' },
+        { id: 'in_progress', label: 'Dikerjakan' },
+        { id: 'blocked', label: 'Terhambat' },
+        { id: 'submitted', label: 'Menunggu Verifikasi' },
+        { id: 'verified', label: 'Selesai' }
+      ];
+      document.getElementById('techFilterTabs').innerHTML = filters.map(function (f) {
+        var activeCls = state.techFilter === f.id ? ' active' : '';
+        return '<button type="button" class="pill-toggle' + activeCls + '" onclick="MMU.ui.setTechFilter(\'' + f.id + '\')">' + esc(f.label) + '</button>';
+      }).join('');
+
+      var visible = d.tasks.filter(function (t) {
+        return state.techFilter === 'all' || t.group === state.techFilter;
+      });
+      document.getElementById('techTaskList').innerHTML = visible.length
+        ? visible.map(function (t) { return renderTaskCard(t, true); }).join('')
+        : '<div class="state-box"><h3 class="state-title">Tidak ada tugas di kategori ini</h3><p class="state-desc">Pilih filter lain untuk melihat komitmen kerja Anda.</p></div>';
+    }
+
+    function renderNavigation() {
+      var role = (state.user && state.user.role) || 'TECHNICIAN';
+      var items = NAV_BY_ROLE[role] || NAV_BY_ROLE.TECHNICIAN;
+      if (!items.some(function (i) { return i.id === state.activeTab; })) {
+        state.activeTab = items[0].id;
+      }
+
+      var navHtml = items.map(function (item) {
+        var cls = 'nav-item' + (state.activeTab === item.id ? ' active' : '');
+        var badge = item.badge ? '<span class="nav-badge">' + esc(item.badge) + '</span>' : '';
+        return '<button type="button" class="' + cls + '" onclick="MMU.ui.selectTab(\'' + item.id + '\')"><span>' + esc(item.label) + '</span>' + badge + '</button>';
+      }).join('');
+
+      document.getElementById('desktopNav').innerHTML = navHtml;
+      document.getElementById('drawerNav').innerHTML = navHtml;
+
+      // Mobile bottom nav maksimal 4 item utama
+      document.getElementById('mobileBottomNav').innerHTML = items.slice(0, 4).map(function (item) {
+        var cls = 'mobile-nav-btn' + (state.activeTab === item.id ? ' active' : '');
+        return '<button type="button" class="' + cls + '" onclick="MMU.ui.selectTab(\'' + item.id + '\')"><span>' + esc(item.label) + '</span></button>';
+      }).join('');
+
+      var activeItem = items.find(function (i) { return i.id === state.activeTab; }) || items[0];
+      document.getElementById('topbarTitle').textContent = activeItem.label;
+    }
+
+    function renderContent() {
+      var role = (state.user && state.user.role) || 'TECHNICIAN';
+      var stateBox = document.getElementById('viewStateContainer');
+      var dashboardsWrap = document.getElementById('roleDashboardsWrap');
+
+      document.querySelectorAll('[data-state-btn]').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-state-btn') === state.viewState);
+      });
+
+      if (state.viewState === 'loading') {
+        dashboardsWrap.hidden = true;
+        stateBox.hidden = false;
+        stateBox.innerHTML =
+          '<div class="state-box">' +
+            '<h2 class="state-title">Memuat data dashboard...</h2>' +
+            '<p class="state-desc">Menghubungi server MMU (Asia/Jakarta). Mohon tunggu sebentar.</p>' +
+          '</div>';
+        return;
+      }
+
+      if (state.viewState === 'empty') {
+        dashboardsWrap.hidden = true;
+        stateBox.hidden = false;
+        stateBox.innerHTML =
+          '<div class="state-box">' +
+            '<h2 class="state-title">Belum ada tugas atau target aktif</h2>' +
+            '<p class="state-desc">Semua commitments telah selesai atau belum ada penugasan baru pada periode ini.</p>' +
+            '<button type="button" class="btn btn-outline" onclick="MMU.ui.setViewState(\'normal\')">Kembali ke Data Normal</button>' +
+          '</div>';
+        return;
+      }
+
+      if (state.viewState === 'error') {
+        dashboardsWrap.hidden = true;
+        stateBox.hidden = false;
+        stateBox.innerHTML =
+          '<div class="state-box state-error" role="alert">' +
+            '<h2 class="state-title">Gagal memuat data dari server</h2>' +
+            '<p class="state-desc">Permintaan ke server tidak berhasil (contoh error state — UI tidak menampilkan sukses palsu).</p>' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.ui.setViewState(\'normal\')">Coba Muat Ulang</button>' +
+          '</div>';
+        return;
+      }
+
+      stateBox.hidden = true;
+      dashboardsWrap.hidden = false;
+
+      var mgrView = document.getElementById('dashboardManagerView');
+      var ofcView = document.getElementById('dashboardOfficerView');
+      var techView = document.getElementById('dashboardTechnicianView');
+      var secView = document.getElementById('secondaryPagePlaceholder');
+
+      mgrView.hidden = true;
+      ofcView.hidden = true;
+      techView.hidden = true;
+      secView.hidden = true;
+
+      var isHomeTab = (role === 'MANAGER' && state.activeTab === 'overview') ||
+        (role === 'OFFICER' && state.activeTab === 'overview') ||
+        (role === 'TECHNICIAN' && state.activeTab === 'my_work');
+
+      if (!isHomeTab) {
+        var items = NAV_BY_ROLE[role] || [];
+        var item = items.find(function (i) { return i.id === state.activeTab; });
+        secView.hidden = false;
+        secView.innerHTML =
+          '<h2 class="panel-title" style="margin-bottom:6px;">Halaman ' + esc(item ? item.label : state.activeTab) + '</h2>' +
+          '<p class="panel-sub" style="margin:0;">Shell navigasi Stage 3 siap. Fitur transaksi untuk menu ini akan dihubungkan pada Stage 4–7.</p>';
+        return;
+      }
+
+      if (role === 'MANAGER') {
+        mgrView.hidden = false;
+        renderManagerDashboard();
+      } else if (role === 'OFFICER') {
+        ofcView.hidden = false;
+        renderOfficerDashboard();
+      } else {
+        techView.hidden = false;
+        renderTechnicianDashboard();
+      }
+    }
+
+    function renderAppShell() {
+      document.getElementById('loginShell').hidden = true;
+      document.getElementById('appShell').hidden = false;
+
+      var roleLabelMap = { MANAGER: 'Manager', OFFICER: 'Officer', TECHNICIAN: 'Teknisi' };
+      document.getElementById('topbarRoleBadge').textContent = roleLabelMap[state.user.role] || state.user.role;
+      document.getElementById('topbarUserName').textContent = state.user.full_name;
+      document.getElementById('dropdownUserName').textContent = state.user.full_name;
+      document.getElementById('dropdownUserEmail').textContent = state.user.email;
+
+      if (state.isLocalPreview) {
+        var wrap = document.getElementById('previewRoleWrap');
+        wrap.hidden = false;
+        document.querySelectorAll('[data-preview-role]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-preview-role') === state.user.role);
+        });
+      }
+
+      renderNavigation();
+      renderContent();
+    }
+
+    function showLoginAlert(isOk, msg) {
+      var el = document.getElementById('loginAlert');
+      el.hidden = false;
+      el.className = 'alert-inline ' + (isOk ? 'ok' : 'err');
+      el.textContent = msg;
+    }
+
+    window.MMU = {
+      auth: {
+        requestOtp: function () {
+          var email = document.getElementById('loginEmailInput').value;
+          var btn = document.getElementById('btnSendOtp');
+          btn.disabled = true;
+          btn.textContent = 'Mengirim...';
+          google.script.run
+            .withSuccessHandler(function (res) {
+              btn.disabled = false;
+              btn.textContent = 'Kirim Kode OTP';
+              if (!res || !res.ok) {
+                showLoginAlert(false, (res && res.error && res.error.message) || 'Gagal mengirim OTP.');
+                return;
+              }
+              state.challengeId = res.data.challengeId;
+              document.getElementById('loginStepOtp').hidden = false;
+              showLoginAlert(true, 'Kode OTP dikirim ke ' + res.data.email + '. Berlaku ' + res.data.ttlMinutes + ' menit.');
+            })
+            .withFailureHandler(function (err) {
+              btn.disabled = false;
+              btn.textContent = 'Kirim Kode OTP';
+              showLoginAlert(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+            })
+            .authRequestOtp(email);
+        },
+        verifyOtp: function () {
+          var email = document.getElementById('loginEmailInput').value;
+          var otp = document.getElementById('loginOtpInput').value;
+          var btn = document.getElementById('btnVerifyOtp');
+          btn.disabled = true;
+          btn.textContent = 'Memverifikasi...';
+          google.script.run
+            .withSuccessHandler(function (res) {
+              btn.disabled = false;
+              btn.textContent = 'Verifikasi & Masuk';
+              if (!res || !res.ok) {
+                showLoginAlert(false, (res && res.error && res.error.message) || 'Verifikasi OTP gagal.');
+                return;
+              }
+              sessionStorage.setItem(STORAGE_KEY, res.data.sessionToken);
+              state.user = res.data.user;
+              state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
+              renderAppShell();
+            })
+            .withFailureHandler(function (err) {
+              btn.disabled = false;
+              btn.textContent = 'Verifikasi & Masuk';
+              showLoginAlert(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+            })
+            .authVerifyOtp(email, otp, state.challengeId);
+        },
+        logout: function () {
+          var token = sessionStorage.getItem(STORAGE_KEY) || '';
+          document.getElementById('userDropdown').hidden = true;
+          google.script.run
+            .withSuccessHandler(function () {
+              sessionStorage.removeItem(STORAGE_KEY);
+              state.user = null;
+              state.challengeId = '';
+              document.getElementById('appShell').hidden = true;
+              document.getElementById('loginShell').hidden = false;
+              document.getElementById('loginStepOtp').hidden = true;
+              document.getElementById('loginOtpInput').value = '';
+              showLoginAlert(true, 'Anda telah keluar dari sesi.');
+            })
+            .withFailureHandler(function (err) {
+              showToast('Gagal logout: ' + (err && err.message ? err.message : 'Error'));
+            })
+            .authLogout(token);
+        }
+      },
+      ui: {
+        selectTab: function (tabId) {
+          state.activeTab = tabId;
+          MMU.ui.toggleDrawer(false);
+          renderNavigation();
+          renderContent();
+        },
+        setViewState: function (nextState) {
+          state.viewState = nextState;
+          renderContent();
+        },
+        setTechFilter: function (filterId) {
+          state.techFilter = filterId;
+          renderTechnicianDashboard();
+        },
+        toggleDrawer: function (open) {
+          document.getElementById('mobileDrawer').hidden = !open;
+          document.getElementById('mobileDrawerBackdrop').hidden = !open;
+        },
+        toggleUserMenu: function () {
+          var dd = document.getElementById('userDropdown');
+          dd.hidden = !dd.hidden;
+        },
+        switchPreviewRole: function (role) {
+          if (!state.isLocalPreview) return;
+          var names = { MANAGER: 'Manager Pratinjau', OFFICER: 'Officer Pratinjau', TECHNICIAN: 'Teknisi Pratinjau' };
+          state.user = {
+            user_id: 'PREVIEW_' + role,
+            full_name: names[role],
+            email: role.toLowerCase() + '.preview@mmu.example.invalid',
+            role: role
+          };
+          state.activeTab = role === 'TECHNICIAN' ? 'my_work' : 'overview';
+          state.viewState = 'normal';
+          renderAppShell();
+        },
+        previewAction: function (actionName, refId) {
+          showToast('Pratinjau Stage 3: "' + actionName + '" (' + refId + ') akan dihubungkan di Stage 4–5.');
+        }
+      }
+    };
+
+    (function bootstrap() {
+      if (state.isLocalPreview && window.__MMU_PREVIEW_USER__) {
+        state.user = window.__MMU_PREVIEW_USER__;
+        state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
+        renderAppShell();
+        return;
+      }
+
+      var token = sessionStorage.getItem(STORAGE_KEY);
+      if (!token) {
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.ok && res.data && res.data.user) {
+            state.user = res.data.user;
+            state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
+            renderAppShell();
+          } else {
+            sessionStorage.removeItem(STORAGE_KEY);
+          }
+        })
+        .withFailureHandler(function () {
+          sessionStorage.removeItem(STORAGE_KEY);
+        })
+        .authGetSession(token);
+    })();
+  })();
+</script>

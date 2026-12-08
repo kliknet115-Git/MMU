@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MMU — Maintenance Monitoring Update</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <?!= include('partials/Login'); ?>
+
+  <div id="appShell" class="app-shell" hidden>
+    <aside class="sidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-brand">
+        <div class="sidebar-brand-title">MMU</div>
+        <div class="sidebar-brand-sub">Maintenance Monitoring Update</div>
+      </div>
+      <nav id="desktopNav" class="nav-list"></nav>
+    </aside>
+
+    <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop" hidden onclick="MMU.ui.toggleDrawer(false)"></div>
+    <aside id="mobileDrawer" class="mobile-drawer" hidden aria-label="Menu Mobile">
+      <div class="sidebar-brand" style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="sidebar-brand-title">MMU</div>
+          <div class="sidebar-brand-sub">Navigasi Peran</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" onclick="MMU.ui.toggleDrawer(false)">Tutup</button>
+      </div>
+      <nav id="drawerNav" class="nav-list"></nav>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            aria-label="Buka menu navigasi"
+            onclick="MMU.ui.toggleDrawer(true)"
+          >☰</button>
+          <div style="min-width:0;">
+            <h1 id="topbarTitle" class="page-title">Ringkasan</h1>
+            <div id="topbarSubtitle" class="page-subtitle">Waktu Indonesia Barat (WIB) • Data Pratinjau Stage 3</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="topbarRoleBadge" class="role-chip">ROLE</span>
+          <div class="user-menu-wrap">
+            <button
+              id="btnUserMenu"
+              type="button"
+              class="user-chip-btn"
+              onclick="MMU.ui.toggleUserMenu()"
+            >
+              <span id="topbarUserName">Pengguna</span>
+              <span>▾</span>
+            </button>
+            <div id="userDropdown" class="user-dropdown" hidden>
+              <div class="user-dropdown-meta">
+                <div id="dropdownUserName" class="user-dropdown-name">-</div>
+                <div id="dropdownUserEmail" class="user-dropdown-email">-</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-danger-outline btn-full" onclick="MMU.auth.logout()">
+                Keluar (Logout)
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="stage3-bar">
+          <div>
+            <strong>Mode Pratinjau UI Stage 3:</strong> Menggunakan data sintetis statis (belum terhubung ke CRUD Target/Task).
+          </div>
+          <div class="stage3-bar-controls">
+            <span style="color:var(--muted);">State UI:</span>
+            <button type="button" class="pill-toggle active" data-state-btn="normal" onclick="MMU.ui.setViewState('normal')">Normal</button>
+            <button type="button" class="pill-toggle" data-state-btn="loading" onclick="MMU.ui.setViewState('loading')">Loading</button>
+            <button type="button" class="pill-toggle" data-state-btn="empty" onclick="MMU.ui.setViewState('empty')">Kosong</button>
+            <button type="button" class="pill-toggle" data-state-btn="error" onclick="MMU.ui.setViewState('error')">Error</button>
+            <span id="previewRoleWrap" hidden style="margin-left:8px;display:inline-flex;align-items:center;gap:4px;">
+              <span style="color:var(--muted);">Peran Pratinjau:</span>
+              <button type="button" class="pill-toggle" data-preview-role="MANAGER" onclick="MMU.ui.switchPreviewRole('MANAGER')">Manager</button>
+              <button type="button" class="pill-toggle" data-preview-role="OFFICER" onclick="MMU.ui.switchPreviewRole('OFFICER')">Officer</button>
+              <button type="button" class="pill-toggle" data-preview-role="TECHNICIAN" onclick="MMU.ui.switchPreviewRole('TECHNICIAN')">Teknisi</button>
+            </span>
+          </div>
+        </div>
+
+        <div id="viewStateContainer" hidden></div>
+
+        <div id="roleDashboardsWrap">
+          <?!= include('partials/DashboardManager'); ?>
+          <?!= include('partials/DashboardOfficer'); ?>
+          <?!= include('partials/DashboardTechnician'); ?>
+          <section id="secondaryPagePlaceholder" class="panel" hidden></section>
+        </div>
+      </main>
+    </div>
+
+    <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <div id="toastBox" class="toast" hidden role="status"></div>
+
+  <?!= include('Scripts'); ?>
+</body>
+</html>

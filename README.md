@@ -4,7 +4,7 @@ Aplikasi monitoring eksekusi pemeliharaan, kepemilikan tugas, target departemen,
 
 ## Status Saat Ini
 
-- **Stage aktif:** Stage 2 — Authentication & Role-Based Access (Stage 0 & Stage 1 selesai)
+- **Stage aktif:** Stage 3 — UI Shell & Role Dashboards (Stage 0–2 selesai)
 - **Keputusan Auth Stage 2:** Verified Email OTP + Server-Side Session (kombinasi akun `@dahana.id` & `@gmail.com`)
 - **Dokumen rujukan utama:**
   - [PRD/MMU_PRD_v1_0.md](PRD/MMU_PRD_v1_0.md)
