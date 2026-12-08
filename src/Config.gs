@@ -5,15 +5,20 @@
 
 var MMU_CONFIG = {
   APP_NAME: 'MMU — Maintenance Monitoring Update',
-  CURRENT_STAGE: 4,
-  SCHEMA_VERSION: '1.1.0',
+  CURRENT_STAGE: 5,
+  SCHEMA_VERSION: '1.2.0',
   TIMEZONE: 'Asia/Jakarta',
   PROPERTY_KEYS: {
     ENV: 'MMU_ENV',
     SPREADSHEET_ID: 'MMU_SPREADSHEET_ID',
     SCHEMA_VERSION: 'MMU_SCHEMA_VERSION',
     AUTH_PEPPER: 'MMU_AUTH_PEPPER',
-    AUTH_MODE: 'MMU_AUTH_MODE'
+    AUTH_MODE: 'MMU_AUTH_MODE',
+    DRIVE_EVIDENCE_FOLDER_ID: 'MMU_DRIVE_EVIDENCE_FOLDER_ID'
+  },
+  DRIVE: {
+    MAX_EVIDENCE_BYTES: 5 * 1024 * 1024,
+    ALLOWED_MIME_TYPES: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
   },
   AUTH: {
     MODE: 'EMAIL_OTP',
@@ -155,6 +160,60 @@ function mmuGetSpreadsheetId(propertiesOverride) {
 }
 
 /**
+ * Membaca Drive Evidence Folder ID dari Script Properties.
+ * @param {Object=} propertiesOverride
+ * @return {string}
+ */
+function mmuGetDriveEvidenceFolderId(propertiesOverride) {
+  var props = propertiesOverride || (
+    typeof PropertiesService !== 'undefined'
+      ? PropertiesService.getScriptProperties()
+      : null
+  );
+  if (!props || typeof props.getProperty !== 'function') {
+    throw new Error('PropertiesService tidak tersedia untuk MMU_DRIVE_EVIDENCE_FOLDER_ID.');
+  }
+  var folderId = props.getProperty(MMU_CONFIG.PROPERTY_KEYS.DRIVE_EVIDENCE_FOLDER_ID);
+  if (!folderId || !String(folderId).trim()) {
+    throw new Error(
+      'Script Property MMU_DRIVE_EVIDENCE_FOLDER_ID belum dikonfigurasi. Jalankan setupDevDriveFolderId(folderId) atau isi di Project Settings.'
+    );
+  }
+  return String(folderId).trim();
+}
+
+/**
+ * Menyimpan Drive Evidence Folder ID ke Script Properties.
+ * @param {string} folderId
+ * @param {Object=} propertiesOverride
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function mmuConfigureDriveFolderId(folderId, propertiesOverride) {
+  var requestId = mmuNewUuid();
+  try {
+    var trimmed = String(folderId || '').trim();
+    if (!trimmed || trimmed.length < 10 || /\s/.test(trimmed)) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_FOLDER_ID', message: 'Drive Folder ID tidak valid.' },
+        requestId: requestId
+      };
+    }
+    var props = propertiesOverride || PropertiesService.getScriptProperties();
+    props.setProperty(MMU_CONFIG.PROPERTY_KEYS.DRIVE_EVIDENCE_FOLDER_ID, trimmed);
+    return { ok: true, data: { configured: true }, error: null, requestId: requestId };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: 'CONFIG_ERROR', message: err.message || 'Gagal menyimpan Drive Folder ID.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
  * Mengambil atau membuat auth pepper rahasia di Script Properties.
  * @param {Object=} propertiesOverride
  * @return {string}
@@ -232,6 +291,8 @@ if (typeof module !== 'undefined' && module.exports) {
     mmuNormalizeBoolean: mmuNormalizeBoolean,
     mmuNormalizeEmail: mmuNormalizeEmail,
     mmuGetSpreadsheetId: mmuGetSpreadsheetId,
+    mmuGetDriveEvidenceFolderId: mmuGetDriveEvidenceFolderId,
+    mmuConfigureDriveFolderId: mmuConfigureDriveFolderId,
     mmuGetOrCreateAuthPepper: mmuGetOrCreateAuthPepper,
     mmuConfigureSpreadsheetId: mmuConfigureSpreadsheetId
   };

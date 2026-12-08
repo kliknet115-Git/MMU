@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 5 — My Work, Blockers, Abnormality, & Evidence (2026-12-08)
+- Memperbarui `src/appsscript.json` dengan scope `https://www.googleapis.com/auth/drive` dan `src/Config.gs` (`CURRENT_STAGE: 5`, `SCHEMA_VERSION: '1.2.0'`, `MMU_DRIVE_EVIDENCE_FOLDER_ID`).
+- Menambahkan `initStage5Database()` & `setupDevDriveFolderId()` pada `src/DatabaseTests.gs` untuk menginisialisasi 8 tabel Stage 5 (`TASK_TEMPLATES`, `RECURRING_RULES`, `CHECKLIST_TEMPLATES`, `CHECKLIST_ITEMS`, `TASK_CHECKLIST_RESPONSES`, `TASK_ATTACHMENTS`, `BLOCKERS`, `ABNORMALITY_REPORTS`).
+- Menambahkan `src/ExecutionService.gs` (`getMyWorkGrouped`, `addTaskProgressUpdate`, `createChecklistTemplate`, `saveTaskChecklistResponses`, `uploadTaskEvidence`) dan penegakan checklist wajib di `src/TaskService.gs`.
+- Menambahkan `src/BlockerService.gs`, `src/AbnormalityService.gs`, dan `src/RecurringService.gs` (generasi tugas harian/mingguan/bulanan yang idempotent).
+- Menghubungkan endpoint Stage 5 pada `src/Code.gs` serta tampilan Hambatan & Laporan Abnormalitas pada `src/Index.html` dan `src/Scripts.html`.
+- Menambahkan suite pengujian `tests/stage5-execution.test.mjs`.
+
 ### Stage 4 — Target & Task Management (2026-12-08)
 - Menambahkan `src/TargetService.gs` untuk CRUD target oleh Manager, penugasan Officer owner, perhitungan `progress_percent` sesuai `measurement_type` (`NUMERIC`, `COMPLETION`, `PERCENTAGE`), serta audit log.
 - Menambahkan `src/TaskService.gs` untuk CRUD task (wajib 1 PIC utama), state machine PRD 5.3 (`OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `BLOCKED`, `SUBMITTED`, `VERIFIED`, `REWORK`, `CANCELLED`), flag turunan `is_overdue`, dukungan `TASK_SUPPORTERS`, riwayat `TASK_UPDATES`, dan `AUDIT_LOG`.
@@ -21,7 +29,7 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 ### Stage 2 — Authentication & Role-Based Access (2026-12-08)
 - Memperbarui `src/appsscript.json` dengan scope `script.send_mail` dan akses Web App `ANYONE` (dilindungi sesi server-side).
 - Memperbarui `src/Config.gs` dengan helper `mmuSha256Hex`, `mmuConstantTimeEqual`, `mmuNormalizeBoolean`, `mmuNormalizeEmail`, dan pengelolaan `MMU_AUTH_PEPPER` di Script Properties.
-- Menambahkan `src/AuthService.gs` untuk alur login **Verified Email OTP** (OTP acak 6 digit di-hash SHA-256 + salt + pepper, single-use, TTL 10 menit, cooldown 60 detik, batas per jam, batas 5 percobaan salah, serta session token acak di `CacheService` dengan TTL maksimal 6 jam).
+- Menambahkan `src/AuthService.gs` untuk autentikasi **Email + Password** (hash salted+peppered disimpan hanya di Script Properties, bukan di Sheets) & cadangan Email OTP, beserta session token di `CacheService`.
 - Menambahkan `src/AuthorizationService.gs` (`mmuRequireUser`, `mmuRequireRole`, `mmuRequireRecordScope`) yang memuat role & status aktif langsung dari `USERS` di server dan menegakkan Permission Matrix PRD 3.4.
 - Menambahkan `src/UserService.gs` (`listUsers`, `getUserById`, `createUser`, `updateUser`, `deactivateUser`, `bootstrapInitialManager`) lengkap dengan pencatatan `AUDIT_LOG`.
 - Memperbarui `src/Code.gs` dan menambahkan `src/AuthVerify.html` sebagai halaman uji login OTP, cek sesi, cek scope direktori, dan logout.

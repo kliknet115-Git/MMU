@@ -65,6 +65,9 @@
                 <div id="dropdownUserName" class="user-dropdown-name">-</div>
                 <div id="dropdownUserEmail" class="user-dropdown-email">-</div>
               </div>
+              <button type="button" class="btn btn-sm btn-outline btn-full" style="margin-bottom:6px;" onclick="MMU.auth.changePasswordPrompt()">
+                Ubah Password
+              </button>
               <button type="button" class="btn btn-sm btn-danger-outline btn-full" onclick="MMU.auth.logout()">
                 Keluar (Logout)
               </button>
@@ -101,6 +104,8 @@
           <?!= include('partials/DashboardTechnician'); ?>
           <section id="targetsManageView" class="panel" hidden></section>
           <section id="tasksManageView" class="panel" hidden></section>
+          <section id="blockersManageView" class="panel" hidden></section>
+          <section id="abnormalityManageView" class="panel" hidden></section>
           <section id="secondaryPagePlaceholder" class="panel" hidden></section>
         </div>
       </main>

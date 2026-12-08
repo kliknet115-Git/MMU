@@ -3,10 +3,10 @@
     <span class="brand-pill">MMU • MAINTENANCE MONITORING UPDATE</span>
     <h1>Masuk ke MMU</h1>
     <p class="login-subtitle">
-      Gunakan email terdaftar Anda. Kode verifikasi (OTP) akan dikirim ke email untuk menjaga keamanan akses.
+      Masukkan email terdaftar dan password Anda untuk mengakses dashboard.
     </p>
 
-    <div id="loginStepEmail">
+    <div id="loginStepPassword">
       <label class="field-label" for="loginEmailInput">Email Kerja / Terdaftar</label>
       <input
         id="loginEmailInput"
@@ -15,23 +15,17 @@
         placeholder="nama@perusahaan.co.id atau nama@gmail.com"
         autocomplete="email"
       />
-      <button id="btnSendOtp" type="button" class="btn btn-primary btn-full" onclick="MMU.auth.requestOtp()">
-        Kirim Kode OTP
-      </button>
-    </div>
-
-    <div id="loginStepOtp" hidden style="margin-top: 16px;">
-      <label class="field-label" for="loginOtpInput">Kode OTP (6 digit)</label>
+      <label class="field-label" for="loginPasswordInput">Password</label>
       <input
-        id="loginOtpInput"
+        id="loginPasswordInput"
         class="input"
-        type="text"
-        maxlength="6"
-        inputmode="numeric"
-        placeholder="Masukkan 6 digit kode OTP"
+        type="password"
+        placeholder="Masukkan password Anda"
+        autocomplete="current-password"
+        onkeydown="if(event.key==='Enter'){MMU.auth.loginPassword();}"
       />
-      <button id="btnVerifyOtp" type="button" class="btn btn-navy btn-full" onclick="MMU.auth.verifyOtp()">
-        Verifikasi &amp; Masuk
+      <button id="btnLoginPassword" type="button" class="btn btn-primary btn-full" onclick="MMU.auth.loginPassword()">
+        Masuk
       </button>
     </div>
 

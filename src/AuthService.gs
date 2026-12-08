@@ -18,11 +18,14 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var mmuNormalizeEmail = _cfgAuth.mmuNormalizeEmail;
   var mmuGetOrCreateAuthPepper = _cfgAuth.mmuGetOrCreateAuthPepper;
   var mmuRepoReadAll = _dbAuth.mmuRepoReadAll;
+  var mmuRepoGetById = _dbAuth.mmuRepoGetById;
   var mmuRepoInsert = _dbAuth.mmuRepoInsert;
   var mmuGetAuthCache = _authz.mmuGetAuthCache;
   var mmuNowMs = _authz.mmuNowMs;
   var mmuSanitizeUserForClient = _authz.mmuSanitizeUserForClient;
   var mmuRequireUser = _authz.mmuRequireUser;
+  var mmuRequireRole = _authz.mmuRequireRole;
+  var MMU_ROLES = _authz.MMU_ROLES;
 }
 
 /**
@@ -465,11 +468,322 @@ function logoutSession(sessionToken, options) {
   }
 }
 
+/**
+ * Menghitung hash password iteratif (salted + peppered) untuk disimpan hanya di Script Properties (bukan Sheets).
+ * @param {string} password
+ * @param {string} salt
+ * @param {string} pepper
+ * @return {string}
+ */
+function mmuHashPassword(password, salt, pepper) {
+  var h = mmuSha256Hex(pepper + ':' + salt + ':' + String(password));
+  for (var i = 0; i < 200; i++) {
+    h = mmuSha256Hex(h + ':' + salt);
+  }
+  return h;
+}
+
+/**
+ * Mengambil ScriptProperties secara aman.
+ * @param {Object=} options
+ * @return {Object}
+ */
+function mmuGetAuthProperties(options) {
+  var opts = options || {};
+  if (opts.properties) return opts.properties;
+  if (typeof PropertiesService !== 'undefined') {
+    return PropertiesService.getScriptProperties();
+  }
+  throw new Error('PropertiesService tidak tersedia.');
+}
+
+/**
+ * Menyimpan hash password user ke Script Properties (tidak pernah ke Google Sheets).
+ * @param {string} userId
+ * @param {string} rawPassword
+ * @param {Object=} options
+ */
+function mmuStorePasswordHash(userId, rawPassword, options) {
+  var pwd = String(rawPassword || '');
+  if (pwd.length < 8) {
+    throw new Error('Password minimal 8 karakter.');
+  }
+  var props = mmuGetAuthProperties(options);
+  var pepper = mmuGetOrCreateAuthPepper(props);
+  var salt = mmuNewUuid();
+  var hash = mmuHashPassword(pwd, salt, pepper);
+  props.setProperty('MMU_PWD_' + userId, JSON.stringify({
+    salt: salt,
+    hash: hash,
+    updatedAt: mmuFormatWibIso()
+  }));
+}
+
+/**
+ * Login langsung menggunakan email dan password (tanpa bolak-balik OTP email).
+ * @param {string} emailInput
+ * @param {string} passwordInput
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function loginWithPassword(emailInput, passwordInput, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+  try {
+    var email = mmuNormalizeEmail(emailInput);
+    var password = String(passwordInput || '');
+    if (!email || !password) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Email dan password wajib diisi.' },
+        requestId: requestId
+      };
+    }
+
+    var cache = mmuGetAuthCache(opts);
+    var props = mmuGetAuthProperties(opts);
+    var pepper = mmuGetOrCreateAuthPepper(props);
+    var nowMs = mmuNowMs(opts);
+    var emailHash = mmuSha256Hex(pepper + ':PWDFAIL:' + email);
+    var lockKey = 'MMU_PWD_FAIL_' + emailHash;
+    var failCount = Number(cache.get(lockKey) || '0');
+
+    if (failCount >= 5) {
+      return {
+        ok: false,
+        data: null,
+        error: {
+          code: 'LOGIN_RATE_LIMITED',
+          message: 'Terlalu banyak percobaan password salah. Silakan tunggu 5 menit.'
+        },
+        requestId: requestId
+      };
+    }
+
+    var users = mmuRepoReadAll('USERS', opts);
+    var user = null;
+    for (var i = 0; i < users.length; i++) {
+      if (mmuNormalizeEmail(users[i].email) === email) {
+        user = users[i];
+        break;
+      }
+    }
+
+    if (!user || !mmuNormalizeBoolean(user.active)) {
+      cache.put(lockKey, String(failCount + 1), 300);
+      mmuLogAuthAudit(
+        user ? user.user_id : 'ANONYMOUS',
+        'AUTH_PASSWORD_DENIED',
+        emailHash.slice(0, 12),
+        user ? 'Akun nonaktif' : 'Email tidak terdaftar',
+        opts
+      );
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah, atau akun tidak aktif.' },
+        requestId: requestId
+      };
+    }
+
+    var rawPwdRecord = props.getProperty('MMU_PWD_' + user.user_id);
+    if (!rawPwdRecord) {
+      return {
+        ok: false,
+        data: null,
+        error: {
+          code: 'PASSWORD_NOT_SET',
+          message: 'Password belum diatur untuk akun ini. Hubungi Manager/Admin.'
+        },
+        requestId: requestId
+      };
+    }
+
+    var pwdObj = JSON.parse(rawPwdRecord);
+    var candidateHash = mmuHashPassword(password, pwdObj.salt, pepper);
+    if (!mmuConstantTimeEqual(candidateHash, pwdObj.hash)) {
+      cache.put(lockKey, String(failCount + 1), 300);
+      mmuLogAuthAudit(user.user_id, 'AUTH_PASSWORD_FAILED', user.user_id, 'Password salah', opts);
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah.' },
+        requestId: requestId
+      };
+    }
+
+    cache.remove(lockKey);
+
+    var sessionToken = mmuNewUuid() + '-' + mmuNewUuid();
+    var sessionId = mmuGenerateId('SES');
+    var sessionTtl = opts.sessionTtlSeconds || MMU_CONFIG.AUTH.SESSION_TTL_SECONDS;
+    var sessionExpiresAtMs = nowMs + sessionTtl * 1000;
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + sessionToken);
+
+    cache.put(
+      sessionKey,
+      JSON.stringify({
+        sessionId: sessionId,
+        userId: user.user_id,
+        createdAtMs: nowMs,
+        expiresAtMs: sessionExpiresAtMs
+      }),
+      sessionTtl
+    );
+
+    mmuLogAuthAudit(user.user_id, 'AUTH_PASSWORD_LOGIN_SUCCESS', sessionId, 'Login email & password berhasil', opts);
+
+    return {
+      ok: true,
+      data: {
+        sessionToken: sessionToken,
+        sessionId: sessionId,
+        expiresAt: mmuFormatWibIso(new Date(sessionExpiresAtMs)),
+        user: mmuSanitizeUserForClient(user)
+      },
+      error: null,
+      requestId: requestId
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'LOGIN_FAILED', message: err.message || 'Gagal login.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Mengatur atau mereset password pengguna (hanya Manager/Admin).
+ * @param {string} sessionToken
+ * @param {string} targetUserId
+ * @param {string} newPassword
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function setUserPassword(sessionToken, targetUserId, newPassword, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+  try {
+    var ctx = mmuRequireUser(sessionToken, opts);
+    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+
+    var target = mmuRepoGetById('USERS', targetUserId, opts);
+    if (!target) {
+      return { ok: false, data: null, error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' }, requestId: requestId };
+    }
+
+    mmuStorePasswordHash(target.user_id, newPassword, opts);
+    mmuLogAuthAudit(ctx.user.user_id, 'AUTH_PASSWORD_SET', target.user_id, 'Password diatur oleh Manager', opts);
+
+    return { ok: true, data: { updated: true, user_id: target.user_id }, error: null, requestId: requestId };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'SET_PASSWORD_FAILED', message: err.message || 'Gagal mengatur password.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Mengubah password milik sendiri oleh pengguna yang sedang login.
+ * @param {string} sessionToken
+ * @param {string} currentPassword
+ * @param {string} newPassword
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function changeMyPassword(sessionToken, currentPassword, newPassword, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+  try {
+    var ctx = mmuRequireUser(sessionToken, opts);
+    var props = mmuGetAuthProperties(opts);
+    var pepper = mmuGetOrCreateAuthPepper(props);
+    var rawPwdRecord = props.getProperty('MMU_PWD_' + ctx.user.user_id);
+
+    if (rawPwdRecord) {
+      var pwdObj = JSON.parse(rawPwdRecord);
+      var currentHash = mmuHashPassword(String(currentPassword || ''), pwdObj.salt, pepper);
+      if (!mmuConstantTimeEqual(currentHash, pwdObj.hash)) {
+        return { ok: false, data: null, error: { code: 'INVALID_CREDENTIALS', message: 'Password saat ini salah.' }, requestId: requestId };
+      }
+    }
+
+    mmuStorePasswordHash(ctx.user.user_id, newPassword, opts);
+    mmuLogAuthAudit(ctx.user.user_id, 'AUTH_PASSWORD_CHANGED', ctx.user.user_id, 'Password diubah oleh pengguna', opts);
+
+    return { ok: true, data: { updated: true }, error: null, requestId: requestId };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'CHANGE_PASSWORD_FAILED', message: err.message || 'Gagal mengubah password.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Helper GAS IDE (khusus pemilik script) untuk mengatur password awal user dari editor Apps Script.
+ * @param {string} emailInput
+ * @param {string} newPassword
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function setupUserPasswordFromIde(emailInput, newPassword, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+  try {
+    if (!opts.skipOwnerCheck && typeof Session !== 'undefined') {
+      var activeEmail = '';
+      var effectiveEmail = '';
+      try { activeEmail = mmuNormalizeEmail(Session.getActiveUser().getEmail()); } catch (e1) { activeEmail = ''; }
+      try { effectiveEmail = mmuNormalizeEmail(Session.getEffectiveUser().getEmail()); } catch (e2) { effectiveEmail = ''; }
+      if (!effectiveEmail || activeEmail !== effectiveEmail) {
+        return {
+          ok: false,
+          data: null,
+          error: { code: 'FORBIDDEN', message: 'Setup password IDE hanya dapat dijalankan oleh pemilik script.' },
+          requestId: requestId
+        };
+      }
+    }
+
+    var email = mmuNormalizeEmail(emailInput);
+    var users = mmuRepoReadAll('USERS', opts);
+    var user = users.find(function (u) { return mmuNormalizeEmail(u.email) === email; });
+    if (!user) {
+      return { ok: false, data: null, error: { code: 'USER_NOT_FOUND', message: 'Email tidak ditemukan di tab USERS.' }, requestId: requestId };
+    }
+
+    mmuStorePasswordHash(user.user_id, newPassword, opts);
+    mmuLogAuthAudit('SYSTEM_IDE', 'AUTH_PASSWORD_SET', user.user_id, 'Password diatur via GAS IDE', opts);
+
+    return { ok: true, data: { user_id: user.user_id, email: user.email }, error: null, requestId: requestId };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: 'SETUP_PASSWORD_FAILED', message: err.message || 'Gagal mengatur password.' },
+      requestId: requestId
+    };
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     mmuGenerateOtpCode: mmuGenerateOtpCode,
     requestEmailOtp: requestEmailOtp,
     verifyEmailOtp: verifyEmailOtp,
+    loginWithPassword: loginWithPassword,
+    setUserPassword: setUserPassword,
+    changeMyPassword: changeMyPassword,
+    setupUserPasswordFromIde: setupUserPasswordFromIde,
     getCurrentSession: getCurrentSession,
     logoutSession: logoutSession
   };

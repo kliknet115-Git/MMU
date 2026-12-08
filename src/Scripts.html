@@ -302,11 +302,13 @@
       isLocalPreview: Boolean(window.__MMU_LOCAL_PREVIEW__),
       liveTargets: [],
       liveTasks: [],
-      liveUsers: []
+      liveUsers: [],
+      liveBlockers: [],
+      liveAbnormalities: []
     };
 
     function getSessionToken() {
-      return sessionStorage.getItem(STORAGE_KEY) || '';
+      return localStorage.getItem(STORAGE_KEY) || '';
     }
 
     function callGas(fnName, args, onOk, onErr) {
@@ -336,7 +338,7 @@
       state.viewState = 'loading';
       renderContent();
 
-      var pending = 3;
+      var pending = 5;
       var hadError = '';
       function doneOne() {
         pending--;
@@ -348,7 +350,7 @@
           return;
         }
         state.viewState = 'normal';
-        document.getElementById('topbarSubtitle').textContent = 'Waktu Indonesia Barat (WIB) • Data Live Google Sheets (Stage 4)';
+        document.getElementById('topbarSubtitle').textContent = 'Waktu Indonesia Barat (WIB) • Data Live Google Sheets (Stage 5)';
         renderContent();
       }
 
@@ -366,6 +368,16 @@
         state.liveUsers = (data && data.users) || [];
         doneOne();
       }, function (msg) { hadError = msg; doneOne(); });
+
+      callGas('blockerList', [token], function (data) {
+        state.liveBlockers = (data && data.blockers) || [];
+        doneOne();
+      }, function () { state.liveBlockers = []; doneOne(); });
+
+      callGas('abnormalityList', [token], function (data) {
+        state.liveAbnormalities = (data && data.reports) || [];
+        doneOne();
+      }, function () { state.liveAbnormalities = []; doneOne(); });
     }
 
     function esc(str) {
@@ -444,6 +456,12 @@
         }
         if ((role === 'OFFICER' || role === 'MANAGER') && task.status === 'SUBMITTED') {
           actionHtml += '<button type="button" class="btn btn-sm btn-danger-outline" onclick="MMU.stage4.reworkTask(\'' + esc(task.task_id) + '\')">Rework</button>';
+        }
+        if (task.status === 'ACKNOWLEDGED' || task.status === 'IN_PROGRESS') {
+          actionHtml += '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.stage5.quickBlocker(\'' + esc(task.task_id) + '\')">Lapor Hambatan</button>';
+        }
+        if (task.status === 'IN_PROGRESS' || task.status === 'REWORK') {
+          actionHtml += '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.stage5.pickEvidence(\'' + esc(task.task_id) + '\')">Unggah Bukti</button>';
         }
       }
 
@@ -762,6 +780,8 @@
       var techView = document.getElementById('dashboardTechnicianView');
       var tgtView = document.getElementById('targetsManageView');
       var tskView = document.getElementById('tasksManageView');
+      var blkView = document.getElementById('blockersManageView');
+      var abnView = document.getElementById('abnormalityManageView');
       var secView = document.getElementById('secondaryPagePlaceholder');
 
       mgrView.hidden = true;
@@ -769,6 +789,8 @@
       techView.hidden = true;
       tgtView.hidden = true;
       tskView.hidden = true;
+      blkView.hidden = true;
+      abnView.hidden = true;
       secView.hidden = true;
 
       if (state.activeTab === 'targets' || state.activeTab === 'my_targets') {
@@ -780,6 +802,18 @@
       if (state.activeTab === 'tasks' || state.activeTab === 'team_tasks') {
         tskView.hidden = false;
         renderTasksManageView(role);
+        return;
+      }
+
+      if (state.activeTab === 'blockers') {
+        blkView.hidden = false;
+        renderBlockersView(role);
+        return;
+      }
+
+      if (state.activeTab === 'report_abnormality' || state.activeTab === 'reports') {
+        abnView.hidden = false;
+        renderAbnormalityView(role);
         return;
       }
 
@@ -807,6 +841,49 @@
         techView.hidden = false;
         renderTechnicianDashboard();
       }
+    }
+
+    function renderBlockersView(role) {
+      var el = document.getElementById('blockersManageView');
+      var blockers = state.liveBlockers || [];
+      var listHtml = blockers.length
+        ? '<div class="card-stack">' + blockers.map(function (b) {
+            var resolveBtn = (role === 'MANAGER' || role === 'OFFICER') && b.status !== 'RESOLVED' && b.status !== 'CANCELLED'
+              ? '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.stage5.resolveBlocker(\'' + esc(b.blocker_id) + '\')">Tandai Selesai</button>'
+              : '';
+            return '<article class="task-card"><div class="task-card-top"><h3 class="task-card-title">' + esc(b.description) + '</h3><span class="chip chip-status-blocked">' + esc(b.status) + '</span></div><div class="task-card-loc">Tipe: ' + esc(b.blocker_type) + ' • Dampak: ' + esc(b.impact || '-') + '</div><div class="task-card-footer"><span>Owner: ' + esc(b.owner_user_id) + ' • Target selesai: ' + esc(b.expected_resolution_at) + '</span>' + resolveBtn + '</div></article>';
+          }).join('') + '</div>'
+        : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada hambatan tercatat.</p></div>';
+      el.innerHTML = '<h2 class="panel-title" style="margin-bottom:10px;">Daftar Hambatan (Blockers)</h2>' + listHtml;
+    }
+
+    function renderAbnormalityView(role) {
+      var el = document.getElementById('abnormalityManageView');
+      var reports = state.liveAbnormalities || [];
+      var formHtml = !state.isLocalPreview
+        ? '<div class="panel" style="margin-bottom:16px;">' +
+            '<h2 class="panel-title" style="margin-bottom:6px;">Lapor Abnormalitas / Ide Perbaikan</h2>' +
+            '<p class="panel-sub" style="margin-bottom:12px;">Catatan keselamatan: pelaporan mandiri tidak menggantikan izin kerja &amp; LOTO.</p>' +
+            '<div class="section-grid two-col">' +
+              '<div><label class="field-label">Tipe</label><select id="abnType" class="input"><option value="ABNORMALITY">ABNORMALITY</option><option value="IMPROVEMENT">IMPROVEMENT</option></select></div>' +
+              '<div><label class="field-label">Lokasi / Peralatan</label><input id="abnLoc" class="input" placeholder="Contoh: Pump House A / P-102" /></div>' +
+              '<div><label class="field-label">Deskripsi Temuan</label><input id="abnDesc" class="input" placeholder="Jelaskan kondisi yang ditemukan" /></div>' +
+              '<div><label class="field-label">Tingkat Keparahan</label><select id="abnSev" class="input"><option value="NORMAL">NORMAL</option><option value="HIGH">HIGH</option><option value="CRITICAL">CRITICAL</option><option value="LOW">LOW</option></select></div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.stage5.submitAbnormality()">Kirim Laporan</button>' +
+          '</div>'
+        : '';
+
+      var listHtml = reports.length
+        ? '<div class="card-stack">' + reports.map(function (r) {
+            var triageBtns = (role === 'MANAGER' || role === 'OFFICER') && r.status === 'OPEN'
+              ? '<div class="task-card-actions"><button type="button" class="btn btn-sm btn-outline" onclick="MMU.stage5.rejectAbnormality(\'' + esc(r.report_id) + '\')">Tolak</button></div>'
+              : '';
+            return '<article class="task-card"><div class="task-card-top"><h3 class="task-card-title">' + esc(r.equipment_location) + ' — ' + esc(r.report_type) + '</h3><span class="chip chip-status-open">' + esc(r.status) + '</span></div><div class="task-card-loc">' + esc(r.description) + '</div><div class="task-card-footer"><span>Keparahan: ' + esc(r.severity) + '</span>' + triageBtns + '</div></article>';
+          }).join('') + '</div>'
+        : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada laporan abnormalitas.</p></div>';
+
+      el.innerHTML = formHtml + '<h2 class="panel-title" style="margin-bottom:8px;">Daftar Laporan</h2>' + listHtml;
     }
 
     function renderTargetsManageView(role) {
@@ -907,45 +984,22 @@
 
     window.MMU = {
       auth: {
-        requestOtp: function () {
+        loginPassword: function () {
           var email = document.getElementById('loginEmailInput').value;
-          var btn = document.getElementById('btnSendOtp');
+          var password = document.getElementById('loginPasswordInput').value;
+          var btn = document.getElementById('btnLoginPassword');
           btn.disabled = true;
-          btn.textContent = 'Mengirim...';
+          btn.textContent = 'Memproses...';
           google.script.run
             .withSuccessHandler(function (res) {
               btn.disabled = false;
-              btn.textContent = 'Kirim Kode OTP';
+              btn.textContent = 'Masuk';
               if (!res || !res.ok) {
-                showLoginAlert(false, (res && res.error && res.error.message) || 'Gagal mengirim OTP.');
+                showLoginAlert(false, (res && res.error && res.error.message) || 'Email atau password salah.');
                 return;
               }
-              state.challengeId = res.data.challengeId;
-              document.getElementById('loginStepOtp').hidden = false;
-              showLoginAlert(true, 'Kode OTP dikirim ke ' + res.data.email + '. Berlaku ' + res.data.ttlMinutes + ' menit.');
-            })
-            .withFailureHandler(function (err) {
-              btn.disabled = false;
-              btn.textContent = 'Kirim Kode OTP';
-              showLoginAlert(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
-            })
-            .authRequestOtp(email);
-        },
-        verifyOtp: function () {
-          var email = document.getElementById('loginEmailInput').value;
-          var otp = document.getElementById('loginOtpInput').value;
-          var btn = document.getElementById('btnVerifyOtp');
-          btn.disabled = true;
-          btn.textContent = 'Memverifikasi...';
-          google.script.run
-            .withSuccessHandler(function (res) {
-              btn.disabled = false;
-              btn.textContent = 'Verifikasi & Masuk';
-              if (!res || !res.ok) {
-                showLoginAlert(false, (res && res.error && res.error.message) || 'Verifikasi OTP gagal.');
-                return;
-              }
-              sessionStorage.setItem(STORAGE_KEY, res.data.sessionToken);
+              localStorage.setItem(STORAGE_KEY, res.data.sessionToken);
+              document.getElementById('loginPasswordInput').value = '';
               state.user = res.data.user;
               state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
               renderAppShell();
@@ -953,23 +1007,31 @@
             })
             .withFailureHandler(function (err) {
               btn.disabled = false;
-              btn.textContent = 'Verifikasi & Masuk';
+              btn.textContent = 'Masuk';
               showLoginAlert(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
             })
-            .authVerifyOtp(email, otp, state.challengeId);
+            .authLoginPassword(email, password);
+        },
+        changePasswordPrompt: function () {
+          document.getElementById('userDropdown').hidden = true;
+          var cur = window.prompt('Masukkan password saat ini:');
+          if (!cur) return;
+          var next = window.prompt('Masukkan password baru (minimal 8 karakter):');
+          if (!next) return;
+          callGas('authChangeMyPassword', [getSessionToken(), cur, next], function () {
+            showToast('Password berhasil diperbarui.');
+          });
         },
         logout: function () {
-          var token = sessionStorage.getItem(STORAGE_KEY) || '';
+          var token = getSessionToken();
           document.getElementById('userDropdown').hidden = true;
           google.script.run
             .withSuccessHandler(function () {
-              sessionStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem(STORAGE_KEY);
               state.user = null;
               state.challengeId = '';
               document.getElementById('appShell').hidden = true;
               document.getElementById('loginShell').hidden = false;
-              document.getElementById('loginStepOtp').hidden = true;
-              document.getElementById('loginOtpInput').value = '';
               showLoginAlert(true, 'Anda telah keluar dari sesi.');
             })
             .withFailureHandler(function (err) {
@@ -1067,6 +1129,74 @@
             loadLiveStage4Data();
           });
         }
+      },
+      stage5: {
+        quickBlocker: function (taskId) {
+          var desc = window.prompt('Jelaskan hambatan yang terjadi:');
+          if (!desc) return;
+          var expDate = window.prompt('Perkiraan tanggal selesai (YYYY-MM-DD):', '2026-12-15');
+          if (!expDate) return;
+          callGas('blockerCreate', [getSessionToken(), {
+            task_id: taskId,
+            blocker_type: 'technical',
+            description: desc,
+            impact: 'Menghambat penyelesaian tugas',
+            support_required: 'Tindak lanjut Officer',
+            expected_resolution_at: expDate
+          }], function () {
+            showToast('Hambatan berhasil dilaporkan.');
+            loadLiveStage4Data();
+          });
+        },
+        resolveBlocker: function (blockerId) {
+          var note = window.prompt('Catatan penyelesaian hambatan:');
+          if (!note) return;
+          callGas('blockerUpdateStatus', [getSessionToken(), blockerId, 'RESOLVED', note], function () {
+            showToast('Hambatan ditandai selesai.');
+            loadLiveStage4Data();
+          });
+        },
+        pickEvidence: function (taskId) {
+          var input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/jpeg,image/png,image/webp,application/pdf';
+          input.onchange = function () {
+            var file = input.files && input.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function () {
+              callGas('executionUploadEvidence', [getSessionToken(), taskId, {
+                fileName: file.name,
+                mimeType: file.type,
+                base64Data: reader.result
+              }], function () {
+                showToast('Bukti kerja berhasil diunggah ke Drive.');
+                loadLiveStage4Data();
+              });
+            };
+            reader.readAsDataURL(file);
+          };
+          input.click();
+        },
+        submitAbnormality: function () {
+          callGas('abnormalitySubmit', [getSessionToken(), {
+            report_type: document.getElementById('abnType').value,
+            equipment_location: document.getElementById('abnLoc').value,
+            description: document.getElementById('abnDesc').value,
+            severity: document.getElementById('abnSev').value
+          }], function (data) {
+            showToast((data && data.safetyNotice) || 'Laporan abnormalitas terkirim.');
+            loadLiveStage4Data();
+          });
+        },
+        rejectAbnormality: function (reportId) {
+          var note = window.prompt('Masukkan alasan penolakan laporan:');
+          if (!note) return;
+          callGas('abnormalityTriage', [getSessionToken(), reportId, 'REJECT', { triage_note: note }], function () {
+            showToast('Laporan ditolak dengan alasan.');
+            loadLiveStage4Data();
+          });
+        }
       }
     };
 
@@ -1078,7 +1208,7 @@
         return;
       }
 
-      var token = sessionStorage.getItem(STORAGE_KEY);
+      var token = getSessionToken();
       if (!token) {
         return;
       }
@@ -1090,11 +1220,11 @@
             renderAppShell();
             loadLiveStage4Data();
           } else {
-            sessionStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(STORAGE_KEY);
           }
         })
         .withFailureHandler(function () {
-          sessionStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(STORAGE_KEY);
         })
         .authGetSession(token);
     })();

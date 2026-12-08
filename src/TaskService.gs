@@ -516,6 +516,36 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
       throw mmuAuthError('REASON_REQUIRED', 'Status ' + toStatus + ' wajib menyertakan alasan yang jelas.');
     }
 
+    // Stage 5: Wajibkan respons checklist jika checklist_required === true saat SUBMITTED
+    if (toStatus === 'SUBMITTED' && mmuNormalizeBoolean(existing.checklist_required)) {
+      var ssChk = mmuOpenSpreadsheet(opts);
+      if (ssChk.getSheetByName('TASK_CHECKLIST_RESPONSES')) {
+        var responses = mmuRepoReadAll('TASK_CHECKLIST_RESPONSES', opts).filter(function (r) {
+          return r.task_id === taskId && String(r.response_value || '').trim() !== '';
+        });
+        if (responses.length === 0) {
+          throw mmuAuthError('CHECKLIST_REQUIRED', 'Tugas ini mewajibkan pengisian checklist sebelum dikirim untuk verifikasi.');
+        }
+        if (ssChk.getSheetByName('CHECKLIST_ITEMS') && extra.checklist_template_id) {
+          var reqItems = mmuRepoReadAll('CHECKLIST_ITEMS', opts).filter(function (it) {
+            return it.checklist_template_id === extra.checklist_template_id &&
+              mmuNormalizeBoolean(it.active) &&
+              mmuNormalizeBoolean(it.required);
+          });
+          var answeredIds = {};
+          responses.forEach(function (r) { answeredIds[r.checklist_item_id] = true; });
+          for (var ci = 0; ci < reqItems.length; ci++) {
+            if (!answeredIds[reqItems[ci].checklist_item_id]) {
+              throw mmuAuthError(
+                'CHECKLIST_REQUIRED',
+                'Item checklist wajib belum diisi: ' + reqItems[ci].item_text
+              );
+            }
+          }
+        }
+      }
+    }
+
     var nowIso = mmuFormatWibIso();
     var patch = {
       status: toStatus,

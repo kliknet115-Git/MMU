@@ -112,9 +112,9 @@ Berdasarkan PRD Bagian 5.1 & 9.5, terdapat dua opsi arsitektur autentikasi untuk
   4. Setelah OTP terverifikasi server-side, backend membuat `session_token` acak kriptografis, menyimpannya di `CacheService` (dengan TTL dan idle/absolute expiry), dan mengembalikan token ke sesi client hanya untuk dikirim sebagai bukti session yang divalidasi ulang terhadap record server di setiap panggilan `google.script.run`.
   5. Email/role dari client **tidak pernah dipercaya** tanpa validasi `session_token` server-side.
 
-> **Keputusan Resmi Stage 0 (Disetujui User — 2026-12-08):**  
-> Karena pengguna MMU merupakan **kombinasi akun Workspace `dahana.id` dan `@gmail.com` pribadi**, maka arsitektur autentikasi Stage 2 yang dipilih adalah **Opsi B — Verified Email OTP + Server-Side Session** (`executeAs: "USER_DEPLOYING"`, `access: "ANYONE"` atau `"ANYONE_ANONYMOUS"` yang diproteksi penuh oleh sesi server-side).  
-> PoC `stage0AuthProbe` pada deployment `/dev` juga telah diverifikasi berjalan (`scriptTimeZone: "Asia/Jakarta"`, `ok: true`).
+> **Keputusan Resmi Stage 0 (Disetujui User — 2026-12-08) & Pembaruan UX Login (2026-12-08):**  
+> Karena pengguna MMU merupakan **kombinasi akun Workspace `dahana.id` dan `@gmail.com` pribadi**, sistem menggunakan `executeAs: "USER_DEPLOYING"` dan `access: "ANYONE"` dengan sesi server-side.  
+> Atas masukan user agar alur masuk lebih cepat tanpa bolak-balik cek email, metode login utama menggunakan **Email + Password** dengan hash tergaram (*salted + peppered SHA-256 iteratif*) yang disimpan **hanya di Apps Script Script Properties** (`MMU_PWD_<user_id>`, bukan di Google Sheets) serta rate-limit 5 percobaan salah. Endpoint OTP tetap dipertahankan sebagai cadangan.
 
 ---
 

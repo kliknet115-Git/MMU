@@ -379,3 +379,48 @@ test('Permission matrix: Technician tidak bisa baca user lain, ubah role, edit t
   assert.equal(selfDeact.ok, false);
   assert.equal(selfDeact.error.code, 'SELF_DEACTIVATE_BLOCKED');
 });
+
+test('Login Email + Password: hash tersimpan di Script Properties (bukan Sheets), lockout salah 5x, ganti password, dan blokir user nonaktif', () => {
+  const env = setupStage2Env();
+  const { opts, props, mgrSession, tech2, inactiveTech } = env;
+
+  // Teknisi tidak boleh mengatur password user lain
+  const tech2Token = loginAs(tech2.email, opts, env.sentEmails);
+  const techSetPwd = AuthService.setUserPassword(tech2Token, tech2.user_id, 'PasswordBaru123', opts);
+  assert.equal(techSetPwd.ok, false);
+  assert.equal(techSetPwd.error.code, 'FORBIDDEN');
+
+  // Manager mengatur password awal untuk tech2
+  const mgrSetPwd = AuthService.setUserPassword(mgrSession, tech2.user_id, 'Rahasia1234', opts);
+  assert.equal(mgrSetPwd.ok, true);
+
+  // Hash tersimpan di Script Properties, bukan di Google Sheets USERS
+  const storedProp = props.getProperty('MMU_PWD_' + tech2.user_id);
+  assert.ok(storedProp);
+  assert.equal(storedProp.includes('Rahasia1234'), false);
+
+  // Login password berhasil
+  const loginOk = AuthService.loginWithPassword(tech2.email, 'Rahasia1234', opts);
+  assert.equal(loginOk.ok, true);
+  assert.equal(loginOk.data.user.user_id, tech2.user_id);
+
+  // User ganti password sendiri
+  const changed = AuthService.changeMyPassword(loginOk.data.sessionToken, 'Rahasia1234', 'BaruAman999', opts);
+  assert.equal(changed.ok, true);
+  assert.equal(AuthService.loginWithPassword(tech2.email, 'Rahasia1234', opts).ok, false);
+  assert.equal(AuthService.loginWithPassword(tech2.email, 'BaruAman999', opts).ok, true);
+
+  // Salah password 5x memicu rate-limit lockout
+  for (let i = 0; i < 5; i++) {
+    const fail = AuthService.loginWithPassword(tech2.email, 'SalahTerus', opts);
+    assert.equal(fail.error.code, 'INVALID_CREDENTIALS');
+  }
+  const locked = AuthService.loginWithPassword(tech2.email, 'BaruAman999', opts);
+  assert.equal(locked.ok, false);
+  assert.equal(locked.error.code, 'LOGIN_RATE_LIMITED');
+
+  // Akun nonaktif diblokir
+  AuthService.setUserPassword(mgrSession, inactiveTech.user_id, 'Inactive123', opts);
+  const inactiveLogin = AuthService.loginWithPassword(inactiveTech.email, 'Inactive123', opts);
+  assert.equal(inactiveLogin.ok, false);
+});

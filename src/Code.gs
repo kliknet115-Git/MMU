@@ -67,6 +67,18 @@ function authVerifyOtp(email, otpCode, challengeId) {
   return verifyEmailOtp(email, otpCode, challengeId);
 }
 
+function authLoginPassword(email, password) {
+  return loginWithPassword(email, password);
+}
+
+function authSetUserPassword(sessionToken, targetUserId, newPassword) {
+  return setUserPassword(sessionToken, targetUserId, newPassword);
+}
+
+function authChangeMyPassword(sessionToken, currentPassword, newPassword) {
+  return changeMyPassword(sessionToken, currentPassword, newPassword);
+}
+
 function authGetSession(sessionToken) {
   return getCurrentSession(sessionToken);
 }
@@ -133,4 +145,50 @@ function taskTransitionStatus(sessionToken, taskId, toStatus, payload) {
 
 function taskAddSupporter(sessionToken, taskId, supporterUserId, roleOnTask) {
   return addTaskSupporter(sessionToken, taskId, supporterUserId, roleOnTask);
+}
+
+// === STAGE 5: MY WORK, BLOCKERS, ABNORMALITY, CHECKLIST, EVIDENCE, RECURRING ===
+
+function executionGetMyWork(sessionToken) {
+  return getMyWorkGrouped(sessionToken);
+}
+
+function executionAddProgress(sessionToken, taskId, progressPercent, note) {
+  return addTaskProgressUpdate(sessionToken, taskId, progressPercent, note);
+}
+
+function executionSaveChecklist(sessionToken, taskId, responses) {
+  return saveTaskChecklistResponses(sessionToken, taskId, responses);
+}
+
+function executionUploadEvidence(sessionToken, taskId, filePayload) {
+  return uploadTaskEvidence(sessionToken, taskId, filePayload);
+}
+
+function blockerCreate(sessionToken, payload) {
+  return createBlocker(sessionToken, payload);
+}
+
+function blockerList(sessionToken) {
+  return listBlockers(sessionToken);
+}
+
+function blockerUpdateStatus(sessionToken, blockerId, toStatus, resolutionNote) {
+  return updateBlockerStatus(sessionToken, blockerId, toStatus, resolutionNote);
+}
+
+function abnormalitySubmit(sessionToken, payload) {
+  return submitAbnormalityReport(sessionToken, payload);
+}
+
+function abnormalityList(sessionToken) {
+  return listAbnormalityReports(sessionToken);
+}
+
+function abnormalityTriage(sessionToken, reportId, decision, payload) {
+  return triageAbnormalityReport(sessionToken, reportId, decision, payload);
+}
+
+function recurringCreate(sessionToken, payload) {
+  return createRecurringTemplate(sessionToken, payload);
 }

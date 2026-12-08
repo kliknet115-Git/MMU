@@ -56,6 +56,25 @@ function initStage4Database() {
 }
 
 /**
+ * Menginisialisasi tabel sampai Stage 5 (menambahkan 8 tabel eksekusi/blocker/checklist/evidence).
+ * @return {Object}
+ */
+function initStage5Database() {
+  var res = initializeDatabase({ maxStage: 5 });
+  Logger.log(JSON.stringify(res, null, 2));
+  return res;
+}
+
+/**
+ * Menyimpan ID Folder Drive bukti kerja ke Script Properties (jalankan sekali dari GAS IDE).
+ * @param {string} folderId
+ * @return {Object}
+ */
+function setupDevDriveFolderId(folderId) {
+  return mmuConfigureDriveFolderId(folderId);
+}
+
+/**
  * Mengisi data dummy sintetis Stage 1 secara idempotent.
  * @return {Object}
  */
