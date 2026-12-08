@@ -4,6 +4,15 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 2 — Authentication & Role-Based Access (2026-12-08)
+- Memperbarui `src/appsscript.json` dengan scope `script.send_mail` dan akses Web App `ANYONE` (dilindungi sesi server-side).
+- Memperbarui `src/Config.gs` dengan helper `mmuSha256Hex`, `mmuConstantTimeEqual`, `mmuNormalizeBoolean`, `mmuNormalizeEmail`, dan pengelolaan `MMU_AUTH_PEPPER` di Script Properties.
+- Menambahkan `src/AuthService.gs` untuk alur login **Verified Email OTP** (OTP acak 6 digit di-hash SHA-256 + salt + pepper, single-use, TTL 10 menit, cooldown 60 detik, batas per jam, batas 5 percobaan salah, serta session token acak di `CacheService` dengan TTL maksimal 6 jam).
+- Menambahkan `src/AuthorizationService.gs` (`mmuRequireUser`, `mmuRequireRole`, `mmuRequireRecordScope`) yang memuat role & status aktif langsung dari `USERS` di server dan menegakkan Permission Matrix PRD 3.4.
+- Menambahkan `src/UserService.gs` (`listUsers`, `getUserById`, `createUser`, `updateUser`, `deactivateUser`, `bootstrapInitialManager`) lengkap dengan pencatatan `AUDIT_LOG`.
+- Memperbarui `src/Code.gs` dan menambahkan `src/AuthVerify.html` sebagai halaman uji login OTP, cek sesi, cek scope direktori, dan logout.
+- Menambahkan suite uji `tests/stage2-auth.test.mjs` untuk lifecycle OTP/sesi dan matriks izin lintas role.
+
 ### Stage 1 — Database Foundation (2026-12-08)
 - Menambahkan scope `https://www.googleapis.com/auth/spreadsheets` pada `src/appsscript.json`.
 - Menambahkan konfigurasi & helper utilitas (`src/Config.gs`) berbasis Script Properties (`MMU_SPREADSHEET_ID`), tanpa hardcode ID atau secret.

@@ -1,21 +1,20 @@
 /**
- * MMU — Stage 0 Proof of Concept (Project Setup & Auth Verification ONLY).
- * Tidak berisi fitur aplikasi, akses Spreadsheet, atau integrasi Telegram.
+ * MMU — Web App Entrypoint & Server Controller (Stage 2).
+ * Seluruh endpoint bisnis wajib melewati verifikasi sesi & otorisasi backend.
  */
 
 /**
- * Entry point Web App untuk Stage 0 PoC.
+ * Entry point Web App. Tidak mengirim data bisnis apa pun sebelum autentikasi.
  * @return {GoogleAppsScript.HTML.HtmlOutput}
  */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('PoC_Identity')
-    .setTitle('MMU — Stage 0 Auth & GAS PoC')
+  return HtmlService.createHtmlOutputFromFile('AuthVerify')
+    .setTitle('MMU — Maintenance Monitoring Update')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 
 /**
- * Menguji konektivitas GAS dan ketersediaan identitas pengguna di server.
- * Catatan keamanan: Jangan pernah menerima email/role dari client.
+ * Stage 0 PoC probe (dipertahankan untuk diagnostik internal).
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function stage0AuthProbe() {
@@ -23,37 +22,16 @@ function stage0AuthProbe() {
   try {
     var activeEmail = '';
     var effectiveEmail = '';
-
-    try {
-      activeEmail = Session.getActiveUser().getEmail() || '';
-    } catch (activeErr) {
-      activeEmail = '';
-    }
-
-    try {
-      effectiveEmail = Session.getEffectiveUser().getEmail() || '';
-    } catch (effectiveErr) {
-      effectiveEmail = '';
-    }
-
-    var nowWib = Utilities.formatDate(
-      new Date(),
-      'Asia/Jakarta',
-      "yyyy-MM-dd'T'HH:mm:ssXXX"
-    );
-
+    try { activeEmail = Session.getActiveUser().getEmail() || ''; } catch (e1) { activeEmail = ''; }
+    try { effectiveEmail = Session.getEffectiveUser().getEmail() || ''; } catch (e2) { effectiveEmail = ''; }
     return {
       ok: true,
       data: {
-        stage: 'STAGE_0_POC',
+        stage: 'STAGE_2_READY',
         scriptTimeZone: Session.getScriptTimeZone(),
-        serverTimeWib: nowWib,
+        serverTimeWib: mmuFormatWibIso(),
         activeUserEmailAvailable: Boolean(activeEmail),
-        activeUserEmail: activeEmail || null,
-        effectiveUserEmailAvailable: Boolean(effectiveEmail),
-        effectiveUserDomain: effectiveEmail.indexOf('@') > -1
-          ? effectiveEmail.split('@')[1]
-          : null
+        effectiveUserEmailAvailable: Boolean(effectiveEmail)
       },
       error: null,
       requestId: requestId
@@ -62,11 +40,48 @@ function stage0AuthProbe() {
     return {
       ok: false,
       data: null,
-      error: {
-        code: 'STAGE0_PROBE_FAILED',
-        message: 'Gagal menjalankan verifikasi identitas Stage 0 di server.'
-      },
+      error: { code: 'PROBE_FAILED', message: 'Gagal menjalankan diagnostik server.' },
       requestId: requestId
     };
   }
+}
+
+// === STAGE 2: AUTHENTICATION ENDPOINTS ===
+
+function authRequestOtp(email) {
+  return requestEmailOtp(email);
+}
+
+function authVerifyOtp(email, otpCode, challengeId) {
+  return verifyEmailOtp(email, otpCode, challengeId);
+}
+
+function authGetSession(sessionToken) {
+  return getCurrentSession(sessionToken);
+}
+
+function authLogout(sessionToken) {
+  return logoutSession(sessionToken);
+}
+
+// === STAGE 2: USER DIRECTORY ENDPOINTS (RBAC ENFORCED) ===
+
+function userList(sessionToken) {
+  return listUsers(sessionToken);
+}
+
+function userGetById(sessionToken, targetUserId) {
+  return getUserById(sessionToken, targetUserId);
+}
+
+function userCreate(sessionToken, payload) {
+  return createUser(sessionToken, payload);
+}
+
+function userUpdate(sessionToken, targetUserId, patch) {
+  return updateUser(sessionToken, targetUserId, patch);
+}
+
+function userDeactivate(sessionToken, targetUserId, reason) {
+  return deactivateUser(sessionToken, targetUserId, reason);
 }

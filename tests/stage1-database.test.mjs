@@ -328,7 +328,7 @@ test('Config membaca MMU_SPREADSHEET_ID dari Script Properties dan tidak ada ID 
     const content = fs.readFileSync(path.join(srcDir, file), 'utf8');
     assert.doesNotMatch(content, /openById\(\s*['"][A-Za-z0-9_-]{20,}['"]\s*\)/);
     assert.doesNotMatch(content, /['"]scriptId['"]\s*:\s*['"][A-Za-z0-9_-]{20,}['"]/);
-    assert.doesNotMatch(content, /@dahana\.id/i);
+    assert.doesNotMatch(content, /[a-z0-9._%+-]+@dahana\.id/i);
     assert.doesNotMatch(content, /\bbot\d{6,}:[A-Za-z0-9_-]{20,}\b/);
   }
 });

@@ -1,0 +1,476 @@
+/**
+ * MMU — Verified Email OTP & Server-Side Session Service (Stage 2).
+ * Mengimplementasikan Opsi B dari docs/technical-decisions.md untuk akun kombinasi
+ * Google Workspace (@dahana.id) dan @gmail.com pribadi.
+ */
+
+if (typeof require === 'function' && typeof module !== 'undefined') {
+  var _cfgAuth = require('./Config.gs');
+  var _dbAuth = require('./DatabaseService.gs');
+  var _authz = require('./AuthorizationService.gs');
+  var MMU_CONFIG = _cfgAuth.MMU_CONFIG;
+  var mmuNewUuid = _cfgAuth.mmuNewUuid;
+  var mmuGenerateId = _cfgAuth.mmuGenerateId;
+  var mmuFormatWibIso = _cfgAuth.mmuFormatWibIso;
+  var mmuSha256Hex = _cfgAuth.mmuSha256Hex;
+  var mmuConstantTimeEqual = _cfgAuth.mmuConstantTimeEqual;
+  var mmuNormalizeBoolean = _cfgAuth.mmuNormalizeBoolean;
+  var mmuNormalizeEmail = _cfgAuth.mmuNormalizeEmail;
+  var mmuGetOrCreateAuthPepper = _cfgAuth.mmuGetOrCreateAuthPepper;
+  var mmuRepoReadAll = _dbAuth.mmuRepoReadAll;
+  var mmuRepoInsert = _dbAuth.mmuRepoInsert;
+  var mmuGetAuthCache = _authz.mmuGetAuthCache;
+  var mmuNowMs = _authz.mmuNowMs;
+  var mmuSanitizeUserForClient = _authz.mmuSanitizeUserForClient;
+  var mmuRequireUser = _authz.mmuRequireUser;
+}
+
+/**
+ * Menghasilkan kode OTP numerik 6 digit secara acak di server.
+ * @return {string}
+ */
+function mmuGenerateOtpCode() {
+  var seedHex = mmuSha256Hex(mmuNewUuid() + ':' + Date.now() + ':' + Math.random());
+  var num = parseInt(seedHex.slice(0, 8), 16) % 1000000;
+  var str = String(num);
+  while (str.length < MMU_CONFIG.AUTH.OTP_LENGTH) {
+    str = '0' + str;
+  }
+  return str;
+}
+
+/**
+ * Mencatat event autentikasi ke AUDIT_LOG secara aman tanpa pernah menyimpan OTP/token.
+ * @param {string} actorUserId
+ * @param {string} action
+ * @param {string} entityId
+ * @param {string} reason
+ * @param {Object=} options
+ */
+function mmuLogAuthAudit(actorUserId, action, entityId, reason, options) {
+  try {
+    mmuRepoInsert('AUDIT_LOG', {
+      actor_user_id: actorUserId || 'ANONYMOUS',
+      action: action,
+      entity_type: 'AUTH_SESSION',
+      entity_id: entityId || '',
+      before_json: '{}',
+      after_json: '{}',
+      reason: reason || ''
+    }, options);
+  } catch (ignoreAuditErr) {
+    // Jangan gagalkan alur penolakan auth bila audit log sementara gagal, namun tetap jaga tanpa secret.
+  }
+}
+
+/**
+ * Mengirim email OTP melalui MailApp atau adapter uji.
+ * @param {string} recipientEmail
+ * @param {string} fullName
+ * @param {string} otpCode
+ * @param {number} ttlMinutes
+ * @param {Object=} options
+ */
+function mmuDispatchOtpEmail(recipientEmail, fullName, otpCode, ttlMinutes, options) {
+  var opts = options || {};
+  var subject = '[MMU] Kode Verifikasi Login (OTP)';
+  var body = [
+    'Halo ' + (fullName || 'Pengguna MMU') + ',',
+    '',
+    'Kode verifikasi login MMU Anda adalah: ' + otpCode,
+    'Kode ini berlaku selama ' + ttlMinutes + ' menit dan hanya dapat digunakan 1 kali.',
+    '',
+    'Jika Anda tidak meminta kode ini, abaikan email ini.',
+    'Jangan bagikan kode ini kepada siapa pun.'
+  ].join('\n');
+
+  if (typeof opts.sendEmail === 'function') {
+    opts.sendEmail({ to: recipientEmail, subject: subject, body: body });
+    return;
+  }
+  if (typeof MailApp !== 'undefined' && typeof MailApp.sendEmail === 'function') {
+    MailApp.sendEmail(recipientEmail, subject, body);
+    return;
+  }
+  throw new Error('Layanan pengiriman email (MailApp) tidak tersedia.');
+}
+
+/**
+ * Langkah 1 Login OTP: Meminta pengiriman kode OTP ke email pengguna terdaftar dan aktif.
+ * @param {string} emailInput
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function requestEmailOtp(emailInput, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+
+  try {
+    var email = mmuNormalizeEmail(emailInput);
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_EMAIL', message: 'Format email tidak valid.' },
+        requestId: requestId
+      };
+    }
+
+    var cache = mmuGetAuthCache(opts);
+    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
+    var nowMs = mmuNowMs(opts);
+    var emailHash = mmuSha256Hex(pepper + ':EMAIL:' + email);
+
+    // Rate limit 1: cooldown antar request OTP
+    var cooldownKey = 'MMU_OTP_CD_' + emailHash;
+    var lastReqRaw = cache.get(cooldownKey);
+    if (lastReqRaw) {
+      var lastReqMs = Number(lastReqRaw);
+      if (nowMs - lastReqMs < MMU_CONFIG.AUTH.OTP_COOLDOWN_SECONDS * 1000) {
+        return {
+          ok: false,
+          data: null,
+          error: {
+            code: 'OTP_RATE_LIMITED',
+            message: 'Terlalu cepat meminta OTP. Silakan tunggu 1 menit sebelum mencoba lagi.'
+          },
+          requestId: requestId
+        };
+      }
+    }
+
+    // Rate limit 2: batas maksimum per jam
+    var hourBucketKey = 'MMU_OTP_HR_' + emailHash;
+    var hourCount = Number(cache.get(hourBucketKey) || '0');
+    if (hourCount >= MMU_CONFIG.AUTH.OTP_MAX_PER_HOUR) {
+      return {
+        ok: false,
+        data: null,
+        error: {
+          code: 'OTP_HOURLY_LIMIT',
+          message: 'Batas permintaan OTP per jam tercapai. Silakan coba lagi nanti.'
+        },
+        requestId: requestId
+      };
+    }
+
+    // Cari user di server USERS
+    var users = mmuRepoReadAll('USERS', opts);
+    var matchedUser = null;
+    for (var i = 0; i < users.length; i++) {
+      if (mmuNormalizeEmail(users[i].email) === email) {
+        matchedUser = users[i];
+        break;
+      }
+    }
+
+    if (!matchedUser || !mmuNormalizeBoolean(matchedUser.active)) {
+      mmuLogAuthAudit(
+        matchedUser ? matchedUser.user_id : 'ANONYMOUS',
+        'AUTH_OTP_DENIED',
+        emailHash.slice(0, 12),
+        matchedUser ? 'Pengguna berstatus nonaktif' : 'Email tidak terdaftar',
+        opts
+      );
+      return {
+        ok: false,
+        data: null,
+        error: {
+          code: 'USER_NOT_ACTIVE',
+          message: 'Email tidak terdaftar atau akun sedang nonaktif. Hubungi Manager/Admin.'
+        },
+        requestId: requestId
+      };
+    }
+
+    var otpCode = mmuGenerateOtpCode();
+    var challengeId = mmuNewUuid();
+    var salt = mmuNewUuid();
+    var otpHash = mmuSha256Hex(pepper + ':' + challengeId + ':' + email + ':' + salt + ':' + otpCode);
+    var expiresAtMs = nowMs + MMU_CONFIG.AUTH.OTP_TTL_SECONDS * 1000;
+
+    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex(pepper + ':' + challengeId);
+    cache.put(
+      challengeKey,
+      JSON.stringify({
+        challengeId: challengeId,
+        userId: matchedUser.user_id,
+        email: email,
+        salt: salt,
+        otpHash: otpHash,
+        attempts: 0,
+        expiresAtMs: expiresAtMs
+      }),
+      MMU_CONFIG.AUTH.OTP_TTL_SECONDS
+    );
+
+    cache.put(cooldownKey, String(nowMs), MMU_CONFIG.AUTH.OTP_COOLDOWN_SECONDS);
+    cache.put(hourBucketKey, String(hourCount + 1), 3600);
+
+    var ttlMinutes = Math.round(MMU_CONFIG.AUTH.OTP_TTL_SECONDS / 60);
+    mmuDispatchOtpEmail(email, matchedUser.full_name, otpCode, ttlMinutes, opts);
+    mmuLogAuthAudit(matchedUser.user_id, 'AUTH_OTP_SENT', challengeId, 'OTP login dikirim ke email terdaftar', opts);
+
+    return {
+      ok: true,
+      data: {
+        challengeId: challengeId,
+        email: email,
+        expiresAt: mmuFormatWibIso(new Date(expiresAtMs)),
+        ttlMinutes: ttlMinutes
+      },
+      error: null,
+      requestId: requestId
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'OTP_REQUEST_FAILED', message: err.message || 'Gagal mengirim OTP.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Langkah 2 Login OTP: Memverifikasi kode OTP dan menerbitkan session token server-side.
+ * @param {string} emailInput
+ * @param {string} otpCodeInput
+ * @param {string} challengeIdInput
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+
+  try {
+    var email = mmuNormalizeEmail(emailInput);
+    var otpCode = String(otpCodeInput || '').trim();
+    var challengeId = String(challengeIdInput || '').trim();
+
+    if (!email || !otpCode || !challengeId) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'INVALID_OTP_INPUT', message: 'Email, kode OTP, dan ID tantangan wajib diisi.' },
+        requestId: requestId
+      };
+    }
+
+    var cache = mmuGetAuthCache(opts);
+    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
+    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex(pepper + ':' + challengeId);
+    var rawChallenge = cache.get(challengeKey);
+
+    if (!rawChallenge) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'OTP_EXPIRED_OR_INVALID', message: 'Kode OTP tidak ditemukan atau sudah kedaluwarsa.' },
+        requestId: requestId
+      };
+    }
+
+    var challenge = JSON.parse(rawChallenge);
+    var nowMs = mmuNowMs(opts);
+
+    if (nowMs > challenge.expiresAtMs) {
+      cache.remove(challengeKey);
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'OTP_EXPIRED', message: 'Kode OTP sudah kedaluwarsa. Silakan minta kode baru.' },
+        requestId: requestId
+      };
+    }
+
+    if (challenge.email !== email) {
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'OTP_EMAIL_MISMATCH', message: 'Email tidak sesuai dengan tantangan OTP.' },
+        requestId: requestId
+      };
+    }
+
+    var candidateHash = mmuSha256Hex(
+      pepper + ':' + challengeId + ':' + email + ':' + challenge.salt + ':' + otpCode
+    );
+    if (!mmuConstantTimeEqual(candidateHash, challenge.otpHash)) {
+      var nextAttempts = Number(challenge.attempts || 0) + 1;
+      if (nextAttempts >= MMU_CONFIG.AUTH.OTP_MAX_VERIFY_ATTEMPTS) {
+        cache.remove(challengeKey);
+        mmuLogAuthAudit(challenge.userId, 'AUTH_OTP_LOCKED', challengeId, 'Batas percobaan OTP terlampaui', opts);
+        return {
+          ok: false,
+          data: null,
+          error: {
+            code: 'OTP_MAX_ATTEMPTS',
+            message: 'Terlalu banyak percobaan salah. Silakan minta kode OTP baru.'
+          },
+          requestId: requestId
+        };
+      }
+      challenge.attempts = nextAttempts;
+      var remainingSeconds = Math.max(1, Math.ceil((challenge.expiresAtMs - nowMs) / 1000));
+      cache.put(challengeKey, JSON.stringify(challenge), remainingSeconds);
+      return {
+        ok: false,
+        data: null,
+        error: {
+          code: 'OTP_WRONG',
+          message: 'Kode OTP salah. Sisa percobaan: ' + (MMU_CONFIG.AUTH.OTP_MAX_VERIFY_ATTEMPTS - nextAttempts)
+        },
+        requestId: requestId
+      };
+    }
+
+    // OTP valid -> hapus challenge agar single-use
+    cache.remove(challengeKey);
+
+    // Muat ulang user aktif dari server USERS
+    var users = mmuRepoReadAll('USERS', opts);
+    var user = null;
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].user_id === challenge.userId) {
+        user = users[i];
+        break;
+      }
+    }
+
+    if (!user || !mmuNormalizeBoolean(user.active)) {
+      mmuLogAuthAudit(challenge.userId, 'AUTH_LOGIN_BLOCKED_INACTIVE', challengeId, 'Akun dinonaktifkan', opts);
+      return {
+        ok: false,
+        data: null,
+        error: { code: 'USER_INACTIVE', message: 'Akun pengguna berstatus nonaktif.' },
+        requestId: requestId
+      };
+    }
+
+    var sessionToken = mmuNewUuid() + '-' + mmuNewUuid();
+    var sessionId = mmuGenerateId('SES');
+    var sessionTtl = opts.sessionTtlSeconds || MMU_CONFIG.AUTH.SESSION_TTL_SECONDS;
+    var sessionExpiresAtMs = nowMs + sessionTtl * 1000;
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + sessionToken);
+
+    cache.put(
+      sessionKey,
+      JSON.stringify({
+        sessionId: sessionId,
+        userId: user.user_id,
+        createdAtMs: nowMs,
+        expiresAtMs: sessionExpiresAtMs
+      }),
+      sessionTtl
+    );
+
+    mmuLogAuthAudit(user.user_id, 'AUTH_LOGIN_SUCCESS', sessionId, 'Login OTP berhasil', opts);
+
+    return {
+      ok: true,
+      data: {
+        sessionToken: sessionToken,
+        sessionId: sessionId,
+        expiresAt: mmuFormatWibIso(new Date(sessionExpiresAtMs)),
+        user: mmuSanitizeUserForClient(user)
+      },
+      error: null,
+      requestId: requestId
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'OTP_VERIFY_FAILED', message: err.message || 'Gagal memverifikasi OTP.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Memeriksa status sesi aktif berdasarkan sessionToken.
+ * @param {string} sessionToken
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function getCurrentSession(sessionToken, options) {
+  var requestId = mmuNewUuid();
+  try {
+    var ctx = mmuRequireUser(sessionToken, options);
+    return {
+      ok: true,
+      data: {
+        authenticated: true,
+        sessionId: ctx.session.sessionId,
+        expiresAt: mmuFormatWibIso(new Date(ctx.session.expiresAtMs)),
+        user: mmuSanitizeUserForClient(ctx.user)
+      },
+      error: null,
+      requestId: requestId
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'UNAUTHORIZED', message: err.message || 'Sesi tidak valid.' },
+      requestId: requestId
+    };
+  }
+}
+
+/**
+ * Mengakhiri sesi aktif di server (logout).
+ * @param {string} sessionToken
+ * @param {Object=} options
+ * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
+ */
+function logoutSession(sessionToken, options) {
+  var requestId = mmuNewUuid();
+  var opts = options || {};
+  try {
+    var token = String(sessionToken || '').trim();
+    if (!token) {
+      return { ok: true, data: { loggedOut: true }, error: null, requestId: requestId };
+    }
+    var cache = mmuGetAuthCache(opts);
+    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + token);
+    var raw = cache.get(sessionKey);
+    cache.remove(sessionKey);
+
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        mmuLogAuthAudit(parsed.userId, 'AUTH_LOGOUT', parsed.sessionId || '', 'Logout oleh pengguna', opts);
+      } catch (ignoreParse) {
+        // Abaikan jika payload korup
+      }
+    }
+
+    return {
+      ok: true,
+      data: { loggedOut: true },
+      error: null,
+      requestId: requestId
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      data: null,
+      error: { code: err.code || 'LOGOUT_FAILED', message: err.message || 'Gagal logout.' },
+      requestId: requestId
+    };
+  }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    mmuGenerateOtpCode: mmuGenerateOtpCode,
+    requestEmailOtp: requestEmailOtp,
+    verifyEmailOtp: verifyEmailOtp,
+    getCurrentSession: getCurrentSession,
+    logoutSession: logoutSession
+  };
+}

@@ -1,17 +1,28 @@
 /**
- * MMU — Stage 1 Configuration & Utility Helpers.
- * Tidak menyimpan Spreadsheet ID, Drive ID, atau token secara hardcoded.
+ * MMU — Configuration & Utility Helpers (Stage 1 & Stage 2).
+ * Tidak menyimpan Spreadsheet ID, Drive ID, pepper, atau token secara hardcoded.
  */
 
 var MMU_CONFIG = {
   APP_NAME: 'MMU — Maintenance Monitoring Update',
-  CURRENT_STAGE: 1,
+  CURRENT_STAGE: 2,
   SCHEMA_VERSION: '1.0.0',
   TIMEZONE: 'Asia/Jakarta',
   PROPERTY_KEYS: {
     ENV: 'MMU_ENV',
     SPREADSHEET_ID: 'MMU_SPREADSHEET_ID',
-    SCHEMA_VERSION: 'MMU_SCHEMA_VERSION'
+    SCHEMA_VERSION: 'MMU_SCHEMA_VERSION',
+    AUTH_PEPPER: 'MMU_AUTH_PEPPER',
+    AUTH_MODE: 'MMU_AUTH_MODE'
+  },
+  AUTH: {
+    MODE: 'EMAIL_OTP',
+    OTP_LENGTH: 6,
+    OTP_TTL_SECONDS: 600,
+    OTP_COOLDOWN_SECONDS: 60,
+    OTP_MAX_PER_HOUR: 5,
+    OTP_MAX_VERIFY_ATTEMPTS: 5,
+    SESSION_TTL_SECONDS: 21600 // Batas maksimum CacheService GAS = 6 jam (21600 detik)
   }
 };
 
@@ -55,6 +66,72 @@ function mmuFormatWibIso(dateInput) {
 }
 
 /**
+ * Menghitung hash SHA-256 dalam format hex lowercase.
+ * @param {string} input
+ * @return {string}
+ */
+function mmuSha256Hex(input) {
+  var str = String(input || '');
+  if (typeof Utilities !== 'undefined' && Utilities.computeDigest) {
+    var digest = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      str,
+      Utilities.Charset.UTF_8
+    );
+    return digest.map(function (b) {
+      var v = (b < 0 ? b + 256 : b).toString(16);
+      return v.length === 1 ? '0' + v : v;
+    }).join('');
+  }
+  var nodeCrypto = require('node:crypto');
+  return nodeCrypto.createHash('sha256').update(str, 'utf8').digest('hex');
+}
+
+/**
+ * Perbandingan string konstan-waktu sederhana untuk hash.
+ * @param {string} a
+ * @param {string} b
+ * @return {boolean}
+ */
+function mmuConstantTimeEqual(a, b) {
+  var s1 = String(a || '');
+  var s2 = String(b || '');
+  if (s1.length !== s2.length) {
+    return false;
+  }
+  var diff = 0;
+  for (var i = 0; i < s1.length; i++) {
+    diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Menormalisasi boolean dari Google Sheets (boolean, 'TRUE', 'true', 1).
+ * @param {*} value
+ * @return {boolean}
+ */
+function mmuNormalizeBoolean(value) {
+  if (value === true || value === 1) {
+    return true;
+  }
+  if (typeof value === 'string') {
+    var norm = value.trim().toLowerCase();
+    return norm === 'true' || norm === '1' || norm === 'yes';
+  }
+  return false;
+}
+
+/**
+ * Menormalisasi format email.
+ * @param {string} email
+ * @return {string}
+ */
+function mmuNormalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+/**
  * Membaca Spreadsheet ID dari Apps Script Script Properties.
  * @param {Object=} propertiesOverride
  * @return {string}
@@ -75,6 +152,28 @@ function mmuGetSpreadsheetId(propertiesOverride) {
     );
   }
   return String(spreadsheetId).trim();
+}
+
+/**
+ * Mengambil atau membuat auth pepper rahasia di Script Properties.
+ * @param {Object=} propertiesOverride
+ * @return {string}
+ */
+function mmuGetOrCreateAuthPepper(propertiesOverride) {
+  var props = propertiesOverride || (
+    typeof PropertiesService !== 'undefined'
+      ? PropertiesService.getScriptProperties()
+      : null
+  );
+  if (!props || typeof props.getProperty !== 'function') {
+    throw new Error('PropertiesService tidak tersedia untuk MMU_AUTH_PEPPER.');
+  }
+  var pepper = props.getProperty(MMU_CONFIG.PROPERTY_KEYS.AUTH_PEPPER);
+  if (!pepper) {
+    pepper = mmuNewUuid() + '-' + mmuNewUuid();
+    props.setProperty(MMU_CONFIG.PROPERTY_KEYS.AUTH_PEPPER, pepper);
+  }
+  return pepper;
 }
 
 /**
@@ -128,7 +227,12 @@ if (typeof module !== 'undefined' && module.exports) {
     mmuNewUuid: mmuNewUuid,
     mmuGenerateId: mmuGenerateId,
     mmuFormatWibIso: mmuFormatWibIso,
+    mmuSha256Hex: mmuSha256Hex,
+    mmuConstantTimeEqual: mmuConstantTimeEqual,
+    mmuNormalizeBoolean: mmuNormalizeBoolean,
+    mmuNormalizeEmail: mmuNormalizeEmail,
     mmuGetSpreadsheetId: mmuGetSpreadsheetId,
+    mmuGetOrCreateAuthPepper: mmuGetOrCreateAuthPepper,
     mmuConfigureSpreadsheetId: mmuConfigureSpreadsheetId
   };
 }

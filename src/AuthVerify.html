@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MMU — Stage 2 Verifikasi Autentikasi OTP</title>
+  <style>
+    :root {
+      --navy: #1B263B;
+      --bg: #F8F9FF;
+      --card: #FFFFFF;
+      --accent: #2563EB;
+      --border: #DCE2EE;
+      --text: #1B263B;
+      --muted: #5C6B84;
+      --ok-bg: #ECFDF5;
+      --ok-text: #065F46;
+      --err-bg: #FEF2F2;
+      --err-text: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(27, 38, 59, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #FFFFFF;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px 0; font-size: 20px; color: var(--navy); }
+    p { margin: 0 0 16px 0; color: var(--muted); font-size: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--navy); }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: var(--navy); }
+    button.danger { background: #B91C1C; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok-text); border: 1px solid #A7F3D0; }
+    .status.err { display: block; background: var(--err-bg); color: var(--err-text); border: 1px solid #FECACA; }
+    pre {
+      margin: 12px 0 0 0;
+      padding: 12px;
+      background: #F1F5F9;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: var(--navy);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="badge">STAGE 2 — AUTH &amp; RBAC VERIFICATION</span>
+      <h1>MMU — Masuk dengan Email OTP</h1>
+      <p>
+        Verifikasi autentikasi Email OTP untuk akun kombinasi Google Workspace dan <code>@gmail.com</code> pribadi.
+        Role dan hak akses dimuat sepenuhnya dari server.
+      </p>
+
+      <div id="loginSection">
+        <label for="emailInput">Email Terdaftar</label>
+        <input id="emailInput" type="email" placeholder="nama@perusahaan.co.id atau nama@gmail.com" autocomplete="email" />
+        <button id="btnRequestOtp" type="button" onclick="handleRequestOtp()">Kirim Kode OTP</button>
+
+        <div id="otpStep" hidden style="margin-top: 16px;">
+          <label for="otpInput">Kode OTP (6 digit dari email)</label>
+          <input id="otpInput" type="text" maxlength="6" inputmode="numeric" placeholder="123456" />
+          <button id="btnVerifyOtp" type="button" onclick="handleVerifyOtp()">Verifikasi &amp; Masuk</button>
+        </div>
+      </div>
+
+      <div id="sessionSection" hidden>
+        <div class="row">
+          <button type="button" onclick="handleCheckSession()">Cek Sesi Server</button>
+          <button type="button" class="secondary" onclick="handleListUsers()">Cek Scope Direktori User</button>
+          <button type="button" class="danger" onclick="handleLogout()">Keluar (Logout)</button>
+        </div>
+      </div>
+
+      <div id="statusBox" class="status" role="status"></div>
+      <pre id="resultBox" hidden></pre>
+    </div>
+  </div>
+
+  <script>
+    var STORAGE_KEY = 'mmu_stage2_session_token';
+    var currentChallengeId = '';
+
+    function showStatus(isOk, message, payload) {
+      var statusBox = document.getElementById('statusBox');
+      var resultBox = document.getElementById('resultBox');
+      statusBox.className = 'status ' + (isOk ? 'ok' : 'err');
+      statusBox.textContent = message;
+      if (payload !== undefined) {
+        resultBox.hidden = false;
+        resultBox.textContent = JSON.stringify(payload, null, 2);
+      } else {
+        resultBox.hidden = true;
+        resultBox.textContent = '';
+      }
+    }
+
+    function setAuthenticatedView(isAuth) {
+      document.getElementById('loginSection').hidden = isAuth;
+      document.getElementById('sessionSection').hidden = !isAuth;
+    }
+
+    function handleRequestOtp() {
+      var email = document.getElementById('emailInput').value;
+      var btn = document.getElementById('btnRequestOtp');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (!res || !res.ok) {
+            showStatus(false, (res && res.error && res.error.message) || 'Gagal mengirim OTP.', res);
+            return;
+          }
+          currentChallengeId = res.data.challengeId;
+          document.getElementById('otpStep').hidden = false;
+          showStatus(true, 'Kode OTP dikirim ke ' + res.data.email + '. Berlaku ' + res.data.ttlMinutes + ' menit.', res.data);
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          showStatus(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+        })
+        .authRequestOtp(email);
+    }
+
+    function handleVerifyOtp() {
+      var email = document.getElementById('emailInput').value;
+      var otp = document.getElementById('otpInput').value;
+      var btn = document.getElementById('btnVerifyOtp');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (!res || !res.ok) {
+            showStatus(false, (res && res.error && res.error.message) || 'Verifikasi OTP gagal.', res);
+            return;
+          }
+          sessionStorage.setItem(STORAGE_KEY, res.data.sessionToken);
+          setAuthenticatedView(true);
+          showStatus(true, 'Login berhasil sebagai ' + res.data.user.full_name + ' (' + res.data.user.role + ').', {
+            user: res.data.user,
+            expiresAt: res.data.expiresAt
+          });
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          showStatus(false, 'Kesalahan server: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+        })
+        .authVerifyOtp(email, otp, currentChallengeId);
+    }
+
+    function handleCheckSession() {
+      var token = sessionStorage.getItem(STORAGE_KEY) || '';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            sessionStorage.removeItem(STORAGE_KEY);
+            setAuthenticatedView(false);
+            showStatus(false, (res && res.error && res.error.message) || 'Sesi tidak aktif.', res);
+            return;
+          }
+          showStatus(true, 'Sesi valid untuk ' + res.data.user.full_name + ' (' + res.data.user.role + ').', res.data);
+        })
+        .withFailureHandler(function (err) {
+          showStatus(false, 'Gagal memeriksa sesi: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+        })
+        .authGetSession(token);
+    }
+
+    function handleListUsers() {
+      var token = sessionStorage.getItem(STORAGE_KEY) || '';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            showStatus(false, (res && res.error && res.error.message) || 'Akses ditolak.', res);
+            return;
+          }
+          showStatus(true, 'Berhasil memuat ' + res.data.users.length + ' pengguna sesuai scope role Anda.', res.data);
+        })
+        .withFailureHandler(function (err) {
+          showStatus(false, 'Gagal memuat direktori: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+        })
+        .userList(token);
+    }
+
+    function handleLogout() {
+      var token = sessionStorage.getItem(STORAGE_KEY) || '';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          sessionStorage.removeItem(STORAGE_KEY);
+          currentChallengeId = '';
+          document.getElementById('otpStep').hidden = true;
+          document.getElementById('otpInput').value = '';
+          setAuthenticatedView(false);
+          showStatus(true, 'Anda telah logout.', res);
+        })
+        .withFailureHandler(function (err) {
+          showStatus(false, 'Gagal logout: ' + (err && err.message ? err.message : 'Tidak diketahui'));
+        })
+        .authLogout(token);
+    }
+
+    (function init() {
+      var token = sessionStorage.getItem(STORAGE_KEY);
+      if (token) {
+        setAuthenticatedView(true);
+        handleCheckSession();
+      }
+    })();
+  </script>
+</body>
+</html>

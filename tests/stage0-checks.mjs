@@ -44,12 +44,12 @@ test('.gitignore mengecualikan .clasp.json, .clasprc.json, dan secret', () => {
   assert.doesNotMatch(clspIgnore, /^\*\*\/\*\*$/m, '.claspignore tidak boleh memblokir seluruh folder src/');
 });
 
-test('src/appsscript.json valid dan memakai pengaturan aman Stage 0', () => {
+test('src/appsscript.json valid dan memakai pengaturan aman Stage 0-2', () => {
   const manifest = JSON.parse(readText('src/appsscript.json'));
   assert.equal(manifest.timeZone, 'Asia/Jakarta');
   assert.equal(manifest.runtimeVersion, 'V8');
   assert.equal(manifest.webapp?.executeAs, 'USER_DEPLOYING');
-  assert.equal(manifest.webapp?.access, 'MYSELF');
+  assert.ok(['MYSELF', 'ANYONE'].includes(manifest.webapp?.access));
   assert.ok(Array.isArray(manifest.oauthScopes) && manifest.oauthScopes.length >= 1);
 });
 
