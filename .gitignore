@@ -1,0 +1,32 @@
+# clasp & Google Apps Script local bindings (never commit real script IDs or auth tokens)
+.clasp.json
+.clasprc.json
+**/.clasprc.json
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+client_secret*.json
+service-account*.json
+
+# Test exports & local artifacts
+tests/exports/
+tests/tmp/
+*.csv
+*.xlsx
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

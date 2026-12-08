@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MMU — Stage 0 Auth &amp; GAS PoC</title>
+  <style>
+    :root {
+      --navy: #1B263B;
+      --bg: #F8F9FF;
+      --card: #FFFFFF;
+      --accent: #2563EB;
+      --border: #DCE2EE;
+      --text: #1B263B;
+      --muted: #5C6B84;
+      --ok-bg: #ECFDF5;
+      --ok-text: #065F46;
+      --err-bg: #FEF2F2;
+      --err-text: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(27, 38, 59, 0.05);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #FFFFFF;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 20px;
+      color: var(--navy);
+    }
+    p {
+      margin: 0 0 16px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status.ok {
+      display: block;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid #A7F3D0;
+    }
+    .status.err {
+      display: block;
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid #FECACA;
+    }
+    pre {
+      margin: 12px 0 0 0;
+      padding: 12px;
+      background: #F1F5F9;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: var(--navy);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="badge">STAGE 0 — TECHNICAL POC</span>
+      <h1>MMU — Verifikasi Koneksi &amp; Identitas GAS</h1>
+      <p>
+        Halaman ini hanya digunakan pada Stage 0 untuk menguji komunikasi
+        <code>google.script.run</code> dan perilaku <code>Session.getActiveUser().getEmail()</code>
+        di deployment Google Apps Script.
+      </p>
+      <button id="btnProbe" type="button" onclick="runProbe()">Uji Identitas Server</button>
+      <div id="statusBox" class="status" role="status"></div>
+      <pre id="resultBox" hidden></pre>
+    </div>
+  </div>
+
+  <script>
+    function runProbe() {
+      var btn = document.getElementById('btnProbe');
+      var statusBox = document.getElementById('statusBox');
+      var resultBox = document.getElementById('resultBox');
+
+      btn.disabled = true;
+      btn.textContent = 'Menguji...';
+      statusBox.className = 'status';
+      statusBox.textContent = '';
+      resultBox.hidden = true;
+      resultBox.textContent = '';
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Uji Identitas Server';
+
+          if (!res || !res.ok) {
+            statusBox.className = 'status err';
+            statusBox.textContent = (res && res.error && res.error.message)
+              ? res.error.message
+              : 'Server mengembalikan respons gagal.';
+            resultBox.hidden = false;
+            resultBox.textContent = JSON.stringify(res, null, 2);
+            return;
+          }
+
+          statusBox.className = 'status ok';
+          statusBox.textContent = res.data.activeUserEmailAvailable
+            ? 'Koneksi GAS berhasil. Email aktif terbaca oleh server.'
+            : 'Koneksi GAS berhasil, namun activeUserEmail kosong (opsi Email OTP diperlukan jika bukan Workspace domain).';
+          resultBox.hidden = false;
+          resultBox.textContent = JSON.stringify(res, null, 2);
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Uji Identitas Server';
+          statusBox.className = 'status err';
+          statusBox.textContent = 'Gagal memanggil server GAS: ' + (err && err.message ? err.message : 'Error tidak diketahui');
+        })
+        .stage0AuthProbe();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# rootDir di .clasp.json sudah diarahkan ke "src".
+# Abaikan file non-GAS yang mungkin berada di dalam src/.
+**/.DS_Store
+**/Thumbs.db
+**/*.md
+**/*.txt
+**/*.log
+**/*.test.js
+**/*.spec.js
