@@ -4,6 +4,13 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 4 — Target & Task Management (2026-12-08)
+- Menambahkan `src/TargetService.gs` untuk CRUD target oleh Manager, penugasan Officer owner, perhitungan `progress_percent` sesuai `measurement_type` (`NUMERIC`, `COMPLETION`, `PERCENTAGE`), serta audit log.
+- Menambahkan `src/TaskService.gs` untuk CRUD task (wajib 1 PIC utama), state machine PRD 5.3 (`OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `BLOCKED`, `SUBMITTED`, `VERIFIED`, `REWORK`, `CANCELLED`), flag turunan `is_overdue`, dukungan `TASK_SUPPORTERS`, riwayat `TASK_UPDATES`, dan `AUDIT_LOG`.
+- Menambahkan migrasi Stage 4 `initStage4Database()` pada `src/DatabaseTests.gs` untuk tabel `TASK_SUPPORTERS`.
+- Menghubungkan endpoint Stage 4 pada `src/Code.gs` dan dashboard/form Target & Tugas pada `src/Index.html` dan `src/Scripts.html`.
+- Menambahkan suite pengujian `tests/stage4-target-task.test.mjs`.
+
 ### Stage 3 — UI Shell & Role Dashboards (2026-12-08)
 - Menambahkan app shell responsif (*mobile-first*) & tema **Industrial Integrity** (`#1B263B`, `#F8F9FF`, Inter) pada `src/Index.html` dan `src/Styles.html`.
 - Menambahkan komponen parsial: `src/partials/Login.html`, `src/partials/DashboardManager.html`, `src/partials/DashboardOfficer.html`, dan `src/partials/DashboardTechnician.html`.

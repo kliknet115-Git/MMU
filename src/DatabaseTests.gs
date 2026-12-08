@@ -46,6 +46,16 @@ function initStage1Database() {
 }
 
 /**
+ * Menginisialisasi tabel sampai Stage 4 (menambahkan TASK_SUPPORTERS secara idempotent).
+ * @return {Object}
+ */
+function initStage4Database() {
+  var res = initializeDatabase({ maxStage: 4 });
+  Logger.log(JSON.stringify(res, null, 2));
+  return res;
+}
+
+/**
  * Mengisi data dummy sintetis Stage 1 secara idempotent.
  * @return {Object}
  */

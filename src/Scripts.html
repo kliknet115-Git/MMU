@@ -299,8 +299,74 @@
       activeTab: 'overview',
       viewState: 'normal',
       techFilter: 'all',
-      isLocalPreview: Boolean(window.__MMU_LOCAL_PREVIEW__)
+      isLocalPreview: Boolean(window.__MMU_LOCAL_PREVIEW__),
+      liveTargets: [],
+      liveTasks: [],
+      liveUsers: []
     };
+
+    function getSessionToken() {
+      return sessionStorage.getItem(STORAGE_KEY) || '';
+    }
+
+    function callGas(fnName, args, onOk, onErr) {
+      var runner = google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            var msg = (res && res.error && res.error.message) || 'Permintaan ke server gagal.';
+            if (onErr) onErr(msg, res);
+            else showToast('Error: ' + msg);
+            return;
+          }
+          if (onOk) onOk(res.data);
+        })
+        .withFailureHandler(function (err) {
+          var msg = (err && err.message) || 'Gagal menghubungi server GAS.';
+          if (onErr) onErr(msg, null);
+          else showToast('Error: ' + msg);
+        });
+      runner[fnName].apply(runner, args);
+    }
+
+    function loadLiveStage4Data() {
+      if (state.isLocalPreview) return;
+      var token = getSessionToken();
+      if (!token) return;
+
+      state.viewState = 'loading';
+      renderContent();
+
+      var pending = 3;
+      var hadError = '';
+      function doneOne() {
+        pending--;
+        if (pending > 0) return;
+        if (hadError) {
+          state.viewState = 'error';
+          renderContent();
+          showToast(hadError);
+          return;
+        }
+        state.viewState = 'normal';
+        document.getElementById('topbarSubtitle').textContent = 'Waktu Indonesia Barat (WIB) • Data Live Google Sheets (Stage 4)';
+        renderContent();
+      }
+
+      callGas('targetList', [token], function (data) {
+        state.liveTargets = (data && data.targets) || [];
+        doneOne();
+      }, function (msg) { hadError = msg; doneOne(); });
+
+      callGas('taskList', [token, {}], function (data) {
+        state.liveTasks = (data && data.tasks) || [];
+        doneOne();
+      }, function (msg) { hadError = msg; doneOne(); });
+
+      callGas('userList', [token], function (data) {
+        state.liveUsers = (data && data.users) || [];
+        doneOne();
+      }, function (msg) { hadError = msg; doneOne(); });
+    }
 
     function esc(str) {
       return String(str === null || str === undefined ? '' : str)
@@ -345,12 +411,41 @@
       return '<span class="chip ' + entry[1] + '">' + esc(entry[0]) + '</span>';
     }
 
+    function nextActionForTask(task, role) {
+      if (role === 'OFFICER' || role === 'MANAGER') {
+        if (task.status === 'SUBMITTED') return { label: 'Verifikasi', toStatus: 'VERIFIED' };
+      }
+      if (task.status === 'OPEN') return { label: 'Akui Tugas', toStatus: 'ACKNOWLEDGED' };
+      if (task.status === 'ACKNOWLEDGED' || task.status === 'REWORK' || task.status === 'BLOCKED') {
+        return { label: 'Mulai Kerjakan', toStatus: 'IN_PROGRESS' };
+      }
+      if (task.status === 'IN_PROGRESS') return { label: 'Kirim Verifikasi', toStatus: 'SUBMITTED' };
+      return { label: '', toStatus: '' };
+    }
+
     function renderTaskCard(task, showBlockerBtn) {
-      var cls = 'task-card' + (task.overdue ? ' is-overdue' : '');
-      var overdueChip = task.overdue ? '<span class="chip chip-overdue">Terlambat</span>' : '';
-      var blockerBtn = showBlockerBtn
-        ? '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.ui.previewAction(\'Lapor Hambatan\', \'' + esc(task.task_id) + '\')">Lapor Hambatan</button>'
-        : '';
+      var isOverdue = Boolean(task.overdue || task.is_overdue);
+      var cls = 'task-card' + (isOverdue ? ' is-overdue' : '');
+      var overdueChip = isOverdue ? '<span class="chip chip-overdue">Terlambat</span>' : '';
+      var dueLabel = task.due_wib || task.due_at || '-';
+      var picLabel = task.pic_name || task.primary_pic_name || task.primary_pic_user_id || '-';
+      var role = (state.user && state.user.role) || 'TECHNICIAN';
+
+      var actionHtml = '';
+      if (state.isLocalPreview) {
+        var previewLabel = task.next_action || 'Lihat';
+        actionHtml =
+          (showBlockerBtn ? '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.ui.previewAction(\'Lapor Hambatan\', \'' + esc(task.task_id) + '\')">Lapor Hambatan</button>' : '') +
+          '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.ui.previewAction(\'' + esc(previewLabel) + '\', \'' + esc(task.task_id) + '\')">' + esc(previewLabel) + '</button>';
+      } else {
+        var act = nextActionForTask(task, role);
+        if (act.toStatus) {
+          actionHtml += '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.stage4.transitionTask(\'' + esc(task.task_id) + '\', \'' + esc(act.toStatus) + '\')">' + esc(act.label) + '</button>';
+        }
+        if ((role === 'OFFICER' || role === 'MANAGER') && task.status === 'SUBMITTED') {
+          actionHtml += '<button type="button" class="btn btn-sm btn-danger-outline" onclick="MMU.stage4.reworkTask(\'' + esc(task.task_id) + '\')">Rework</button>';
+        }
+      }
 
       return (
         '<article class="' + cls + '">' +
@@ -358,20 +453,15 @@
             '<h3 class="task-card-title">' + esc(task.title) + '</h3>' +
             '<span style="font-size:11px;color:var(--muted);white-space:nowrap;">' + esc(task.task_id) + '</span>' +
           '</div>' +
-          '<div class="task-card-loc">' + esc(task.equipment_location) + '</div>' +
+          '<div class="task-card-loc">' + esc(task.equipment_location || '-') + '</div>' +
           '<div class="task-card-badges">' +
             statusChip(task.status) +
             priorityChip(task.priority) +
             overdueChip +
           '</div>' +
           '<div class="task-card-footer">' +
-            '<div><strong>PIC:</strong> ' + esc(task.pic_name) + ' • <strong>Batas:</strong> ' + esc(task.due_wib) + '</div>' +
-            '<div class="task-card-actions">' +
-              blockerBtn +
-              '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.ui.previewAction(\'' + esc(task.next_action) + '\', \'' + esc(task.task_id) + '\')">' +
-                esc(task.next_action) +
-              '</button>' +
-            '</div>' +
+            '<div><strong>PIC:</strong> ' + esc(picLabel) + ' • <strong>Batas:</strong> ' + esc(dueLabel) + '</div>' +
+            '<div class="task-card-actions">' + actionHtml + '</div>' +
           '</div>' +
         '</article>'
       );
@@ -390,6 +480,52 @@
     }
 
     function renderManagerDashboard() {
+      if (!state.isLocalPreview) {
+        var tasks = state.liveTasks || [];
+        var targets = state.liveTargets || [];
+        var activeTasks = tasks.filter(function (t) { return t.status !== 'CANCELLED' && t.status !== 'VERIFIED'; });
+        var overdueTasks = activeTasks.filter(function (t) { return t.is_overdue; });
+        var blockedTasks = activeTasks.filter(function (t) { return t.status === 'BLOCKED'; });
+        var avgPct = targets.length
+          ? Math.round(targets.reduce(function (acc, tg) { return acc + Number(tg.progress_percent || 0); }, 0) / targets.length)
+          : 0;
+
+        renderKpis('mgrKpiGrid', [
+          { label: 'Tugas Aktif Departemen', value: String(activeTasks.length), note: tasks.length + ' total tugas', tone: 'kpi-accent' },
+          { label: 'Terlambat (Overdue)', value: String(overdueTasks.length), note: 'Dihitung otomatis dari due_at', tone: 'kpi-danger' },
+          { label: 'Status Terhambat (Blocked)', value: String(blockedTasks.length), note: 'Perlu tindak lanjut', tone: 'kpi-warn' },
+          { label: 'Rata-rata Progres Target', value: avgPct + '%', note: targets.length + ' target terdaftar', tone: 'kpi-ok' }
+        ]);
+
+        var exceptions = activeTasks.filter(function (t) {
+          return t.is_overdue || t.priority === 'HIGH' || t.priority === 'CRITICAL' || t.status === 'BLOCKED';
+        });
+        document.getElementById('mgrExceptionTasks').innerHTML = exceptions.length
+          ? exceptions.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Tidak ada tugas terlambat atau prioritas tinggi saat ini.</p></div>';
+
+        document.getElementById('mgrBlockersList').innerHTML = blockedTasks.length
+          ? blockedTasks.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada tugas berstatus BLOCKED.</p></div>';
+
+        document.getElementById('mgrTargetProgress').innerHTML = targets.length
+          ? targets.map(function (tg) {
+              var pct = Number(tg.progress_percent || 0);
+              return (
+                '<div class="target-row">' +
+                  '<div class="target-row-head"><span>' + esc(tg.title) + '</span><span>' + esc(tg.actual_value) + ' / ' + esc(tg.target_value) + ' ' + esc(tg.unit) + ' (' + pct + '%)</span></div>' +
+                  '<div class="target-row-meta">' + esc(tg.owner_name || tg.owner_user_id) + ' • ' + esc(tg.measurement_type) + ' • Batas: ' + esc(tg.period_end) + '</div>' +
+                  '<div class="progress-track"><div class="progress-fill ' + (tg.status === 'AT_RISK' ? 'at-risk' : '') + '" style="width:' + pct + '%;"></div></div>' +
+                '</div>'
+              );
+            }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada target. Buat target baru di menu Target.</p></div>';
+
+        document.getElementById('mgrApprovalsList').innerHTML =
+          '<div class="state-box"><p class="state-desc" style="margin:0;">Ringkasan review mingguan aktif pada Stage 7.</p></div>';
+        return;
+      }
+
       var d = MOCK_DATA.manager;
       renderKpis('mgrKpiGrid', d.kpis);
       document.getElementById('mgrExceptionTasks').innerHTML = d.exceptionTasks.map(function (t) {
@@ -425,6 +561,35 @@
     }
 
     function renderOfficerDashboard() {
+      if (!state.isLocalPreview) {
+        var tasks = state.liveTasks || [];
+        var activeTasks = tasks.filter(function (t) { return t.status !== 'CANCELLED' && t.status !== 'VERIFIED'; });
+        var toVerify = tasks.filter(function (t) { return t.status === 'SUBMITTED'; });
+        var attention = activeTasks.filter(function (t) { return t.status === 'OPEN' || t.is_overdue; });
+        var blocked = activeTasks.filter(function (t) { return t.status === 'BLOCKED'; });
+        var scheduled = activeTasks.filter(function (t) { return t.status === 'ACKNOWLEDGED' || t.status === 'IN_PROGRESS'; });
+
+        renderKpis('ofcKpiGrid', [
+          { label: 'Beban Tugas Tim Aktif', value: String(activeTasks.length), note: 'Dalam lingkup tim Anda', tone: 'kpi-accent' },
+          { label: 'Terlambat (Overdue)', value: String(activeTasks.filter(function (t) { return t.is_overdue; }).length), note: 'Melewati due_at', tone: 'kpi-warn' },
+          { label: 'Belum Diakui (Open)', value: String(tasks.filter(function (t) { return t.status === 'OPEN'; }).length), note: 'Menunggu acknowledge PIC', tone: 'kpi-danger' },
+          { label: 'Menunggu Verifikasi Anda', value: String(toVerify.length), note: 'Status SUBMITTED', tone: 'kpi-ok' }
+        ]);
+        document.getElementById('ofcVerifyList').innerHTML = toVerify.length
+          ? toVerify.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Tidak ada tugas menunggu verifikasi.</p></div>';
+        document.getElementById('ofcAttentionList').innerHTML = attention.length
+          ? attention.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Tidak ada tugas belum diakui atau terlambat.</p></div>';
+        document.getElementById('ofcBlockersList').innerHTML = blocked.length
+          ? blocked.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Tidak ada tugas berstatus BLOCKED.</p></div>';
+        document.getElementById('ofcTeamScheduleList').innerHTML = scheduled.length
+          ? scheduled.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada tugas berjalan.</p></div>';
+        return;
+      }
+
       var d = MOCK_DATA.officer;
       renderKpis('ofcKpiGrid', d.kpis);
       document.getElementById('ofcVerifyList').innerHTML = d.toVerify.map(function (t) { return renderTaskCard(t, false); }).join('');
@@ -442,6 +607,40 @@
     }
 
     function renderTechnicianDashboard() {
+      if (!state.isLocalPreview) {
+        var myTasks = state.liveTasks || [];
+        var active = myTasks.filter(function (t) { return t.status !== 'CANCELLED' && t.status !== 'VERIFIED'; });
+        var hero = active[0] || null;
+        if (hero) {
+          var heroAct = nextActionForTask(hero, 'TECHNICIAN');
+          document.getElementById('techNextHero').innerHTML =
+            '<div class="next-action-kicker">APA YANG HARUS SAYA KERJAKAN BERIKUTNYA?</div>' +
+            '<h2 class="next-action-title">' + esc(hero.title) + '</h2>' +
+            '<div class="next-action-meta">' + esc(hero.equipment_location || '-') + ' • Batas: ' + esc(hero.due_at) + '</div>' +
+            (heroAct.toStatus
+              ? '<button type="button" class="btn btn-primary" onclick="MMU.stage4.transitionTask(\'' + esc(hero.task_id) + '\', \'' + esc(heroAct.toStatus) + '\')">' + esc(heroAct.label) + '</button>'
+              : '');
+        } else {
+          document.getElementById('techNextHero').innerHTML =
+            '<div class="next-action-kicker">APA YANG HARUS SAYA KERJAKAN BERIKUTNYA?</div>' +
+            '<h2 class="next-action-title">Semua tugas aktif sudah selesai</h2>' +
+            '<div class="next-action-meta">Belum ada tugas baru yang ditugaskan kepada Anda.</div>';
+        }
+
+        renderKpis('techKpiGrid', [
+          { label: 'Tugas Aktif Saya', value: String(active.length), note: 'Perlu diselesaikan', tone: 'kpi-accent' },
+          { label: 'Terlambat', value: String(active.filter(function (t) { return t.is_overdue; }).length), note: 'Prioritaskan segera', tone: 'kpi-danger' },
+          { label: 'Menunggu Verifikasi', value: String(myTasks.filter(function (t) { return t.status === 'SUBMITTED'; }).length), note: 'Review oleh Officer', tone: 'kpi-warn' },
+          { label: 'Terverifikasi', value: String(myTasks.filter(function (t) { return t.status === 'VERIFIED'; }).length), note: 'Selesai', tone: 'kpi-ok' }
+        ]);
+
+        document.getElementById('techFilterTabs').innerHTML = '';
+        document.getElementById('techTaskList').innerHTML = myTasks.length
+          ? myTasks.map(function (t) { return renderTaskCard(t, false); }).join('')
+          : '<div class="state-box"><h3 class="state-title">Belum ada tugas</h3><p class="state-desc">Tugas yang ditugaskan kepada Anda akan muncul di sini.</p></div>';
+        return;
+      }
+
       var d = MOCK_DATA.technician;
       var hero = d.nextTask;
       document.getElementById('techNextHero').innerHTML = (
@@ -561,12 +760,28 @@
       var mgrView = document.getElementById('dashboardManagerView');
       var ofcView = document.getElementById('dashboardOfficerView');
       var techView = document.getElementById('dashboardTechnicianView');
+      var tgtView = document.getElementById('targetsManageView');
+      var tskView = document.getElementById('tasksManageView');
       var secView = document.getElementById('secondaryPagePlaceholder');
 
       mgrView.hidden = true;
       ofcView.hidden = true;
       techView.hidden = true;
+      tgtView.hidden = true;
+      tskView.hidden = true;
       secView.hidden = true;
+
+      if (state.activeTab === 'targets' || state.activeTab === 'my_targets') {
+        tgtView.hidden = false;
+        renderTargetsManageView(role);
+        return;
+      }
+
+      if (state.activeTab === 'tasks' || state.activeTab === 'team_tasks') {
+        tskView.hidden = false;
+        renderTasksManageView(role);
+        return;
+      }
 
       var isHomeTab = (role === 'MANAGER' && state.activeTab === 'overview') ||
         (role === 'OFFICER' && state.activeTab === 'overview') ||
@@ -578,7 +793,7 @@
         secView.hidden = false;
         secView.innerHTML =
           '<h2 class="panel-title" style="margin-bottom:6px;">Halaman ' + esc(item ? item.label : state.activeTab) + '</h2>' +
-          '<p class="panel-sub" style="margin:0;">Shell navigasi Stage 3 siap. Fitur transaksi untuk menu ini akan dihubungkan pada Stage 4–7.</p>';
+          '<p class="panel-sub" style="margin:0;">Menu ini akan dihubungkan pada Stage berikutnya (Stage 5–7).</p>';
         return;
       }
 
@@ -592,6 +807,73 @@
         techView.hidden = false;
         renderTechnicianDashboard();
       }
+    }
+
+    function renderTargetsManageView(role) {
+      var el = document.getElementById('targetsManageView');
+      var targets = state.liveTargets || [];
+      var officers = (state.liveUsers || []).filter(function (u) {
+        return u.active && (u.role === 'OFFICER' || u.role === 'MANAGER');
+      });
+      var officerOpts = officers.map(function (o) {
+        return '<option value="' + esc(o.user_id) + '">' + esc(o.full_name) + ' (' + esc(o.role) + ')</option>';
+      }).join('');
+
+      var formHtml = role === 'MANAGER' && !state.isLocalPreview
+        ? '<div class="panel" style="margin-bottom:16px;">' +
+            '<h2 class="panel-title" style="margin-bottom:10px;">Buat Target Departemen Baru</h2>' +
+            '<div class="section-grid two-col">' +
+              '<div><label class="field-label">Judul Target</label><input id="tgtTitle" class="input" placeholder="Contoh: Kepatuhan PM Januari" /></div>' +
+              '<div><label class="field-label">Officer Penanggung Jawab</label><select id="tgtOwner" class="input">' + officerOpts + '</select></div>' +
+              '<div><label class="field-label">Tipe &amp; Metode</label><div style="display:flex;gap:8px;"><select id="tgtType" class="input"><option value="MONTHLY">MONTHLY</option><option value="WEEKLY">WEEKLY</option><option value="DAILY">DAILY</option><option value="QUARTERLY">QUARTERLY</option><option value="IMPROVEMENT">IMPROVEMENT</option></select><select id="tgtMeasure" class="input"><option value="NUMERIC">NUMERIC</option><option value="PERCENTAGE">PERCENTAGE</option><option value="COMPLETION">COMPLETION</option></select></div></div>' +
+              '<div><label class="field-label">Nilai Target &amp; Satuan</label><div style="display:flex;gap:8px;"><input id="tgtValue" class="input" type="number" value="100" /><input id="tgtUnit" class="input" placeholder="%, unit, panel" value="%" /></div></div>' +
+              '<div><label class="field-label">Mulai Periode</label><input id="tgtStart" class="input" type="date" value="2026-12-01" /></div>' +
+              '<div><label class="field-label">Batas Periode</label><input id="tgtEnd" class="input" type="date" value="2026-12-31" /></div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.stage4.createTarget()">Simpan Target</button>' +
+          '</div>'
+        : '';
+
+      var listHtml = targets.length
+        ? targets.map(function (tg) {
+            return '<div class="target-row"><div class="target-row-head"><span>' + esc(tg.title) + ' (' + esc(tg.status) + ')</span><span>' + esc(tg.progress_percent) + '%</span></div><div class="target-row-meta">Owner: ' + esc(tg.owner_name || tg.owner_user_id) + ' • ' + esc(tg.actual_value) + '/' + esc(tg.target_value) + ' ' + esc(tg.unit) + ' • Batas: ' + esc(tg.period_end) + '</div></div>';
+          }).join('')
+        : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada target terdaftar untuk scope Anda.</p></div>';
+
+      el.innerHTML = formHtml + '<h2 class="panel-title" style="margin-bottom:8px;">Daftar Target</h2>' + listHtml;
+    }
+
+    function renderTasksManageView(role) {
+      var el = document.getElementById('tasksManageView');
+      var tasks = state.liveTasks || [];
+      var pics = (state.liveUsers || []).filter(function (u) { return u.active; });
+      var picOpts = pics.map(function (u) {
+        return '<option value="' + esc(u.user_id) + '">' + esc(u.full_name) + ' (' + esc(u.role) + ')</option>';
+      }).join('');
+      var targetOpts = '<option value="">-- Tanpa Target --</option>' + (state.liveTargets || []).map(function (tg) {
+        return '<option value="' + esc(tg.target_id) + '">' + esc(tg.title) + '</option>';
+      }).join('');
+
+      var formHtml = (role === 'MANAGER' || role === 'OFFICER') && !state.isLocalPreview
+        ? '<div class="panel" style="margin-bottom:16px;">' +
+            '<h2 class="panel-title" style="margin-bottom:10px;">Buat Tugas Baru (1 PIC Utama)</h2>' +
+            '<div class="section-grid two-col">' +
+              '<div><label class="field-label">Judul Tugas</label><input id="tskTitle" class="input" placeholder="Contoh: PM Pompa P-101" /></div>' +
+              '<div><label class="field-label">Lokasi / Peralatan</label><input id="tskLoc" class="input" placeholder="Contoh: Pump House A" /></div>' +
+              '<div><label class="field-label">PIC Utama</label><select id="tskPic" class="input">' + picOpts + '</select></div>' +
+              '<div><label class="field-label">Target Tertaut</label><select id="tskTarget" class="input">' + targetOpts + '</select></div>' +
+              '<div><label class="field-label">Prioritas</label><select id="tskPrio" class="input"><option value="NORMAL">NORMAL</option><option value="HIGH">HIGH</option><option value="CRITICAL">CRITICAL</option><option value="LOW">LOW</option></select></div>' +
+              '<div><label class="field-label">Batas Waktu (WIB)</label><input id="tskDue" class="input" type="datetime-local" /></div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.stage4.createTask()">Buat Tugas</button>' +
+          '</div>'
+        : '';
+
+      var listHtml = tasks.length
+        ? '<div class="card-stack">' + tasks.map(function (t) { return renderTaskCard(t, false); }).join('') + '</div>'
+        : '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada tugas dalam scope Anda.</p></div>';
+
+      el.innerHTML = formHtml + '<h2 class="panel-title" style="margin-bottom:8px;">Daftar Tugas</h2>' + listHtml;
     }
 
     function renderAppShell() {
@@ -667,6 +949,7 @@
               state.user = res.data.user;
               state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
               renderAppShell();
+              loadLiveStage4Data();
             })
             .withFailureHandler(function (err) {
               btn.disabled = false;
@@ -734,6 +1017,56 @@
         previewAction: function (actionName, refId) {
           showToast('Pratinjau Stage 3: "' + actionName + '" (' + refId + ') akan dihubungkan di Stage 4–5.');
         }
+      },
+      stage4: {
+        createTarget: function () {
+          var token = getSessionToken();
+          callGas('targetCreate', [token, {
+            title: document.getElementById('tgtTitle').value,
+            owner_user_id: document.getElementById('tgtOwner').value,
+            target_type: document.getElementById('tgtType').value,
+            measurement_type: document.getElementById('tgtMeasure').value,
+            target_value: Number(document.getElementById('tgtValue').value),
+            unit: document.getElementById('tgtUnit').value,
+            period_start: document.getElementById('tgtStart').value,
+            period_end: document.getElementById('tgtEnd').value
+          }], function () {
+            showToast('Target berhasil dibuat.');
+            loadLiveStage4Data();
+          });
+        },
+        createTask: function () {
+          var token = getSessionToken();
+          var dueRaw = document.getElementById('tskDue').value;
+          var dueIso = dueRaw ? (dueRaw + ':00+07:00') : '';
+          callGas('taskCreate', [token, {
+            title: document.getElementById('tskTitle').value,
+            equipment_location: document.getElementById('tskLoc').value,
+            primary_pic_user_id: document.getElementById('tskPic').value,
+            target_id: document.getElementById('tskTarget').value,
+            priority: document.getElementById('tskPrio').value,
+            due_at: dueIso
+          }], function () {
+            showToast('Tugas berhasil dibuat dan ditugaskan.');
+            loadLiveStage4Data();
+          });
+        },
+        transitionTask: function (taskId, toStatus) {
+          var token = getSessionToken();
+          callGas('taskTransitionStatus', [token, taskId, toStatus, {}], function () {
+            showToast('Status tugas diperbarui menjadi ' + toStatus + '.');
+            loadLiveStage4Data();
+          });
+        },
+        reworkTask: function (taskId) {
+          var reason = window.prompt('Masukkan alasan perbaikan (Rework) untuk PIC:');
+          if (!reason) return;
+          var token = getSessionToken();
+          callGas('taskTransitionStatus', [token, taskId, 'REWORK', { reason: reason }], function () {
+            showToast('Tugas dikembalikan untuk perbaikan (REWORK).');
+            loadLiveStage4Data();
+          });
+        }
       }
     };
 
@@ -755,6 +1088,7 @@
             state.user = res.data.user;
             state.activeTab = state.user.role === 'TECHNICIAN' ? 'my_work' : 'overview';
             renderAppShell();
+            loadLiveStage4Data();
           } else {
             sessionStorage.removeItem(STORAGE_KEY);
           }

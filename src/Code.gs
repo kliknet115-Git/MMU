@@ -96,3 +96,41 @@ function userUpdate(sessionToken, targetUserId, patch) {
 function userDeactivate(sessionToken, targetUserId, reason) {
   return deactivateUser(sessionToken, targetUserId, reason);
 }
+
+// === STAGE 4: TARGET & TASK MANAGEMENT ENDPOINTS ===
+
+function targetList(sessionToken) {
+  return listTargets(sessionToken);
+}
+
+function targetCreate(sessionToken, payload) {
+  return createTarget(sessionToken, payload);
+}
+
+function targetUpdate(sessionToken, targetId, patch) {
+  return updateTarget(sessionToken, targetId, patch);
+}
+
+function taskList(sessionToken, filter) {
+  return listTasks(sessionToken, filter);
+}
+
+function taskGetDetail(sessionToken, taskId) {
+  return getTaskDetail(sessionToken, taskId);
+}
+
+function taskCreate(sessionToken, payload) {
+  return createTask(sessionToken, payload);
+}
+
+function taskUpdate(sessionToken, taskId, patch) {
+  return updateTask(sessionToken, taskId, patch);
+}
+
+function taskTransitionStatus(sessionToken, taskId, toStatus, payload) {
+  return transitionTaskStatus(sessionToken, taskId, toStatus, payload);
+}
+
+function taskAddSupporter(sessionToken, taskId, supporterUserId, roleOnTask) {
+  return addTaskSupporter(sessionToken, taskId, supporterUserId, roleOnTask);
+}

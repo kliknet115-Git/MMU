@@ -49,10 +49,9 @@ test('Desain konsisten Industrial Integrity (#1B263B, #F8F9FF, Inter) dan label 
   assert.match(scripts, /Belum ada tugas atau target aktif/);
 });
 
-test('Code.gs memakai HtmlService template Index dan tidak menghubungkan CRUD Target/Task atau Telegram', () => {
+test('Code.gs memakai HtmlService template Index dan tidak menghubungkan Telegram', () => {
   const code = readSrc('Code.gs');
   assert.match(code, /createTemplateFromFile\('Index'\)/);
   assert.match(code, /function include\s*\(/);
   assert.doesNotMatch(code, /UrlFetchApp/);
-  assert.doesNotMatch(code, /createTarget|createTask|verifyTask/);
 });
