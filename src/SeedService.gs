@@ -6,19 +6,19 @@
 if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgSeed = require('./Config.gs');
   var _dbSeed = require('./DatabaseService.gs');
-  var mmuNewUuid = _cfgSeed.mmuNewUuid;
-  var mmuFormatWibIso = _cfgSeed.mmuFormatWibIso;
-  var mmuRepoGetById = _dbSeed.mmuRepoGetById;
-  var mmuRepoInsert = _dbSeed.mmuRepoInsert;
-  var mmuRepoUpsertSetting = _dbSeed.mmuRepoUpsertSetting;
+  var mmuNewUuid_ = _cfgSeed.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgSeed.mmuFormatWibIso;
+  var mmuRepoGetById_ = _dbSeed.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbSeed.mmuRepoInsert;
+  var mmuRepoUpsertSetting_ = _dbSeed.mmuRepoUpsertSetting;
 }
 
 /**
  * Mengembalikan dataset sintetis Stage 1 untuk pengujian tabel inti.
  * @return {Object}
  */
-function mmuBuildStage1SyntheticDataset() {
-  var nowIso = mmuFormatWibIso();
+function mmuBuildStage1SyntheticDataset_() {
+  var nowIso = mmuFormatWibIso_();
   return {
     USERS: [
       {
@@ -244,10 +244,10 @@ function mmuBuildStage1SyntheticDataset() {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function seedStage1SyntheticData(options) {
-  var requestId = mmuNewUuid();
+function seedStage1SyntheticData_(options) {
+  var requestId = mmuNewUuid_();
   try {
-    var dataset = mmuBuildStage1SyntheticDataset();
+    var dataset = mmuBuildStage1SyntheticDataset_();
     var summary = { inserted: {}, skipped: {} };
     var tableNames = Object.keys(dataset);
 
@@ -265,24 +265,24 @@ function seedStage1SyntheticData(options) {
 
       for (var r = 0; r < rows.length; r++) {
         var row = rows[r];
-        var existing = mmuRepoGetById(tableName, row[pkField], options);
+        var existing = mmuRepoGetById_(tableName, row[pkField], options);
         if (existing) {
           summary.skipped[tableName]++;
         } else {
-          mmuRepoInsert(tableName, row, options);
+          mmuRepoInsert_(tableName, row, options);
           summary.inserted[tableName]++;
         }
       }
     }
 
-    mmuRepoUpsertSetting(
+    mmuRepoUpsertSetting_(
       'app_name',
       'MMU — Maintenance Monitoring Update',
       'Nama aplikasi tampilan',
       'SYSTEM_SEED',
       options
     );
-    mmuRepoUpsertSetting(
+    mmuRepoUpsertSetting_(
       'notification_window_wib',
       '07:00-19:00',
       'Jam pengiriman pengingat default (WIB)',
@@ -311,7 +311,7 @@ function seedStage1SyntheticData(options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuBuildStage1SyntheticDataset: mmuBuildStage1SyntheticDataset,
-    seedStage1SyntheticData: seedStage1SyntheticData
+    mmuBuildStage1SyntheticDataset: mmuBuildStage1SyntheticDataset_,
+    seedStage1SyntheticData: seedStage1SyntheticData_
   };
 }

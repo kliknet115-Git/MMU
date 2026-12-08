@@ -47,7 +47,7 @@ var MMU_CONFIG = {
  * Menghasilkan request/correlation ID unik.
  * @return {string}
  */
-function mmuNewUuid() {
+function mmuNewUuid_() {
   if (typeof Utilities !== 'undefined' && Utilities.getUuid) {
     return Utilities.getUuid();
   }
@@ -62,9 +62,9 @@ function mmuNewUuid() {
  * @param {string} prefix
  * @return {string}
  */
-function mmuGenerateId(prefix) {
+function mmuGenerateId_(prefix) {
   var cleanPrefix = String(prefix || 'REC').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  var compactUuid = mmuNewUuid().replace(/-/g, '').slice(0, 12).toUpperCase();
+  var compactUuid = mmuNewUuid_().replace(/-/g, '').slice(0, 12).toUpperCase();
   return cleanPrefix + '_' + compactUuid;
 }
 
@@ -73,7 +73,7 @@ function mmuGenerateId(prefix) {
  * @param {Date=} dateInput
  * @return {string}
  */
-function mmuFormatWibIso(dateInput) {
+function mmuFormatWibIso_(dateInput) {
   var d = dateInput instanceof Date ? dateInput : new Date();
   if (typeof Utilities !== 'undefined' && Utilities.formatDate) {
     return Utilities.formatDate(d, MMU_CONFIG.TIMEZONE, "yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -87,7 +87,7 @@ function mmuFormatWibIso(dateInput) {
  * @param {string} input
  * @return {string}
  */
-function mmuSha256Hex(input) {
+function mmuSha256Hex_(input) {
   var str = String(input || '');
   if (typeof Utilities !== 'undefined' && Utilities.computeDigest) {
     var digest = Utilities.computeDigest(
@@ -110,7 +110,7 @@ function mmuSha256Hex(input) {
  * @param {string} b
  * @return {boolean}
  */
-function mmuConstantTimeEqual(a, b) {
+function mmuConstantTimeEqual_(a, b) {
   var s1 = String(a || '');
   var s2 = String(b || '');
   if (s1.length !== s2.length) {
@@ -128,7 +128,7 @@ function mmuConstantTimeEqual(a, b) {
  * @param {*} value
  * @return {boolean}
  */
-function mmuNormalizeBoolean(value) {
+function mmuNormalizeBoolean_(value) {
   if (value === true || value === 1) {
     return true;
   }
@@ -144,7 +144,7 @@ function mmuNormalizeBoolean(value) {
  * @param {string} email
  * @return {string}
  */
-function mmuNormalizeEmail(email) {
+function mmuNormalizeEmail_(email) {
   return String(email || '').trim().toLowerCase();
 }
 
@@ -153,7 +153,7 @@ function mmuNormalizeEmail(email) {
  * @param {Object=} propertiesOverride
  * @return {string}
  */
-function mmuGetSpreadsheetId(propertiesOverride) {
+function mmuGetSpreadsheetId_(propertiesOverride) {
   var props = propertiesOverride || (
     typeof PropertiesService !== 'undefined'
       ? PropertiesService.getScriptProperties()
@@ -176,7 +176,7 @@ function mmuGetSpreadsheetId(propertiesOverride) {
  * @param {Object=} propertiesOverride
  * @return {string}
  */
-function mmuGetDriveEvidenceFolderId(propertiesOverride) {
+function mmuGetDriveEvidenceFolderId_(propertiesOverride) {
   var props = propertiesOverride || (
     typeof PropertiesService !== 'undefined'
       ? PropertiesService.getScriptProperties()
@@ -200,8 +200,8 @@ function mmuGetDriveEvidenceFolderId(propertiesOverride) {
  * @param {Object=} propertiesOverride
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function mmuConfigureDriveFolderId(folderId, propertiesOverride) {
-  var requestId = mmuNewUuid();
+function mmuConfigureDriveFolderId_(folderId, propertiesOverride) {
+  var requestId = mmuNewUuid_();
   try {
     var trimmed = String(folderId || '').trim();
     if (!trimmed || trimmed.length < 10 || /\s/.test(trimmed)) {
@@ -230,7 +230,7 @@ function mmuConfigureDriveFolderId(folderId, propertiesOverride) {
  * @param {Object=} propertiesOverride
  * @return {string}
  */
-function mmuGetOrCreateAuthPepper(propertiesOverride) {
+function mmuGetOrCreateAuthPepper_(propertiesOverride) {
   var props = propertiesOverride || (
     typeof PropertiesService !== 'undefined'
       ? PropertiesService.getScriptProperties()
@@ -241,7 +241,7 @@ function mmuGetOrCreateAuthPepper(propertiesOverride) {
   }
   var pepper = props.getProperty(MMU_CONFIG.PROPERTY_KEYS.AUTH_PEPPER);
   if (!pepper) {
-    pepper = mmuNewUuid() + '-' + mmuNewUuid();
+    pepper = mmuNewUuid_() + '-' + mmuNewUuid_();
     props.setProperty(MMU_CONFIG.PROPERTY_KEYS.AUTH_PEPPER, pepper);
   }
   return pepper;
@@ -254,8 +254,8 @@ function mmuGetOrCreateAuthPepper(propertiesOverride) {
  * @param {Object=} propertiesOverride
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function mmuConfigureSpreadsheetId(spreadsheetId, envName, propertiesOverride) {
-  var requestId = mmuNewUuid();
+function mmuConfigureSpreadsheetId_(spreadsheetId, envName, propertiesOverride) {
+  var requestId = mmuNewUuid_();
   try {
     var trimmed = String(spreadsheetId || '').trim();
     if (!trimmed || trimmed.length < 10 || /\s/.test(trimmed)) {
@@ -295,17 +295,17 @@ function mmuConfigureSpreadsheetId(spreadsheetId, envName, propertiesOverride) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MMU_CONFIG: MMU_CONFIG,
-    mmuNewUuid: mmuNewUuid,
-    mmuGenerateId: mmuGenerateId,
-    mmuFormatWibIso: mmuFormatWibIso,
-    mmuSha256Hex: mmuSha256Hex,
-    mmuConstantTimeEqual: mmuConstantTimeEqual,
-    mmuNormalizeBoolean: mmuNormalizeBoolean,
-    mmuNormalizeEmail: mmuNormalizeEmail,
-    mmuGetSpreadsheetId: mmuGetSpreadsheetId,
-    mmuGetDriveEvidenceFolderId: mmuGetDriveEvidenceFolderId,
-    mmuConfigureDriveFolderId: mmuConfigureDriveFolderId,
-    mmuGetOrCreateAuthPepper: mmuGetOrCreateAuthPepper,
-    mmuConfigureSpreadsheetId: mmuConfigureSpreadsheetId
+    mmuNewUuid: mmuNewUuid_,
+    mmuGenerateId: mmuGenerateId_,
+    mmuFormatWibIso: mmuFormatWibIso_,
+    mmuSha256Hex: mmuSha256Hex_,
+    mmuConstantTimeEqual: mmuConstantTimeEqual_,
+    mmuNormalizeBoolean: mmuNormalizeBoolean_,
+    mmuNormalizeEmail: mmuNormalizeEmail_,
+    mmuGetSpreadsheetId: mmuGetSpreadsheetId_,
+    mmuGetDriveEvidenceFolderId: mmuGetDriveEvidenceFolderId_,
+    mmuConfigureDriveFolderId: mmuConfigureDriveFolderId_,
+    mmuGetOrCreateAuthPepper: mmuGetOrCreateAuthPepper_,
+    mmuConfigureSpreadsheetId: mmuConfigureSpreadsheetId_
   };
 }

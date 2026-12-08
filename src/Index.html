@@ -7,10 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <?!= include('Styles'); ?>
+  <?!= include_('Styles'); ?>
 </head>
 <body>
-  <?!= include('partials/Login'); ?>
+  <?!= include_('partials/Login'); ?>
 
   <div id="appShell" class="app-shell" hidden>
     <aside class="sidebar" aria-label="Navigasi Utama">
@@ -99,9 +99,9 @@
         <div id="viewStateContainer" hidden></div>
 
         <div id="roleDashboardsWrap">
-          <?!= include('partials/DashboardManager'); ?>
-          <?!= include('partials/DashboardOfficer'); ?>
-          <?!= include('partials/DashboardTechnician'); ?>
+          <?!= include_('partials/DashboardManager'); ?>
+          <?!= include_('partials/DashboardOfficer'); ?>
+          <?!= include_('partials/DashboardTechnician'); ?>
           <section id="targetsManageView" class="panel" hidden></section>
           <section id="tasksManageView" class="panel" hidden></section>
           <section id="blockersManageView" class="panel" hidden></section>
@@ -118,6 +118,6 @@
 
   <div id="toastBox" class="toast" hidden role="status"></div>
 
-  <?!= include('Scripts'); ?>
+  <?!= include_('Scripts'); ?>
 </body>
 </html>

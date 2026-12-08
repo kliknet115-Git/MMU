@@ -7,10 +7,10 @@
 if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgDb = require('./Config.gs');
   var _regDb = require('./SchemaRegistry.gs');
-  var mmuGetSpreadsheetId = _cfgDb.mmuGetSpreadsheetId;
-  var mmuGenerateId = _cfgDb.mmuGenerateId;
-  var mmuFormatWibIso = _cfgDb.mmuFormatWibIso;
-  var mmuGetTableDefinition = _regDb.mmuGetTableDefinition;
+  var mmuGetSpreadsheetId_ = _cfgDb.mmuGetSpreadsheetId;
+  var mmuGenerateId_ = _cfgDb.mmuGenerateId;
+  var mmuFormatWibIso_ = _cfgDb.mmuFormatWibIso;
+  var mmuGetTableDefinition_ = _regDb.mmuGetTableDefinition;
 }
 
 /**
@@ -18,12 +18,12 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * @param {Object=} options
  * @return {GoogleAppsScript.Spreadsheet.Spreadsheet}
  */
-function mmuOpenSpreadsheet(options) {
+function mmuOpenSpreadsheet_(options) {
   var opts = options || {};
   if (opts.spreadsheet) {
     return opts.spreadsheet;
   }
-  var spreadsheetId = opts.spreadsheetId || mmuGetSpreadsheetId(opts.properties);
+  var spreadsheetId = opts.spreadsheetId || mmuGetSpreadsheetId_(opts.properties);
   return SpreadsheetApp.openById(spreadsheetId);
 }
 
@@ -33,7 +33,7 @@ function mmuOpenSpreadsheet(options) {
  * @param {Object=} options
  * @return {*}
  */
-function mmuWithWriteLock(fn, options) {
+function mmuWithWriteLock_(fn, options) {
   var opts = options || {};
   var lock = opts.lock || (
     typeof LockService !== 'undefined' ? LockService.getScriptLock() : null
@@ -55,12 +55,12 @@ function mmuWithWriteLock(fn, options) {
  * @param {*} value
  * @return {*}
  */
-function mmuNormalizeCellRead(value) {
+function mmuNormalizeCellRead_(value) {
   if (value === null || value === undefined) {
     return '';
   }
   if (value instanceof Date) {
-    return mmuFormatWibIso(value);
+    return mmuFormatWibIso_(value);
   }
   return value;
 }
@@ -70,12 +70,12 @@ function mmuNormalizeCellRead(value) {
  * @param {*} value
  * @return {*}
  */
-function mmuNormalizeCellWrite(value) {
+function mmuNormalizeCellWrite_(value) {
   if (value === null || value === undefined) {
     return '';
   }
   if (value instanceof Date) {
-    return mmuFormatWibIso(value);
+    return mmuFormatWibIso_(value);
   }
   if (typeof value === 'object') {
     return JSON.stringify(value);
@@ -88,7 +88,7 @@ function mmuNormalizeCellWrite(value) {
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
  * @return {{ headers: Array<string>, rows: Array<Array<*>> }}
  */
-function mmuReadSheetMatrix(sheet) {
+function mmuReadSheetMatrix_(sheet) {
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
   if (lastRow === 0 || lastCol === 0) {
@@ -106,7 +106,7 @@ function mmuReadSheetMatrix(sheet) {
  * @param {Object} tableDef
  * @return {Object<string, number>}
  */
-function mmuBuildHeaderIndexMap(sheetHeaders, tableDef) {
+function mmuBuildHeaderIndexMap_(sheetHeaders, tableDef) {
   var map = {};
   for (var i = 0; i < sheetHeaders.length; i++) {
     var colName = String(sheetHeaders[i] || '').trim();
@@ -131,7 +131,7 @@ function mmuBuildHeaderIndexMap(sheetHeaders, tableDef) {
  * @param {Array<string>} sheetHeaders
  * @return {{ record: Object, isEmpty: boolean }}
  */
-function mmuRowToObject(row, sheetHeaders) {
+function mmuRowToObject_(row, sheetHeaders) {
   var obj = {};
   var hasNonEmpty = false;
   for (var i = 0; i < sheetHeaders.length; i++) {
@@ -140,7 +140,7 @@ function mmuRowToObject(row, sheetHeaders) {
       continue;
     }
     var raw = i < row.length ? row[i] : '';
-    var normalized = mmuNormalizeCellRead(raw);
+    var normalized = mmuNormalizeCellRead_(raw);
     if (normalized !== '') {
       hasNonEmpty = true;
     }
@@ -155,12 +155,12 @@ function mmuRowToObject(row, sheetHeaders) {
  * @param {Array<string>} sheetHeaders
  * @return {Array<*>}
  */
-function mmuObjectToRow(record, sheetHeaders) {
+function mmuObjectToRow_(record, sheetHeaders) {
   return sheetHeaders.map(function (header) {
     if (!header) {
       return '';
     }
-    return mmuNormalizeCellWrite(record[header]);
+    return mmuNormalizeCellWrite_(record[header]);
   });
 }
 
@@ -170,11 +170,11 @@ function mmuObjectToRow(record, sheetHeaders) {
  * @param {string} tableName
  * @return {{ sheet: Object, tableDef: Object }}
  */
-function mmuRequireSheet(spreadsheet, tableName) {
-  var tableDef = mmuGetTableDefinition(tableName);
+function mmuRequireSheet_(spreadsheet, tableName) {
+  var tableDef = mmuGetTableDefinition_(tableName);
   var sheet = spreadsheet.getSheetByName(tableDef.name);
   if (!sheet) {
-    throw new Error('Sheet "' + tableDef.name + '" belum ada. Jalankan initializeDatabase() terlebih dahulu.');
+    throw new Error('Sheet "' + tableDef.name + '" belum ada. Jalankan initializeDatabase_() terlebih dahulu.');
   }
   return { sheet: sheet, tableDef: tableDef };
 }
@@ -186,19 +186,19 @@ function mmuRequireSheet(spreadsheet, tableName) {
  * @param {Object=} options
  * @return {Array<Object>}
  */
-function mmuRepoReadAll(tableName, options) {
-  var ss = mmuOpenSpreadsheet(options);
-  var ref = mmuRequireSheet(ss, tableName);
-  var matrix = mmuReadSheetMatrix(ref.sheet);
+function mmuRepoReadAll_(tableName, options) {
+  var ss = mmuOpenSpreadsheet_(options);
+  var ref = mmuRequireSheet_(ss, tableName);
+  var matrix = mmuReadSheetMatrix_(ref.sheet);
   if (matrix.headers.length === 0) {
     throw new Error('Sheet "' + tableName + '" kosong tanpa baris header.');
   }
-  mmuBuildHeaderIndexMap(matrix.headers, ref.tableDef);
+  mmuBuildHeaderIndexMap_(matrix.headers, ref.tableDef);
 
   var records = [];
   var pk = ref.tableDef.primaryKey;
   for (var r = 0; r < matrix.rows.length; r++) {
-    var parsed = mmuRowToObject(matrix.rows[r], matrix.headers);
+    var parsed = mmuRowToObject_(matrix.rows[r], matrix.headers);
     if (parsed.isEmpty) {
       continue;
     }
@@ -219,14 +219,14 @@ function mmuRepoReadAll(tableName, options) {
  * @param {Object=} options
  * @return {Object|null}
  */
-function mmuRepoGetById(tableName, id, options) {
+function mmuRepoGetById_(tableName, id, options) {
   var targetId = String(id || '').trim();
   if (!targetId) {
     return null;
   }
-  var tableDef = mmuGetTableDefinition(tableName);
+  var tableDef = mmuGetTableDefinition_(tableName);
   var pk = tableDef.primaryKey;
-  var rows = mmuRepoReadAll(tableName, options);
+  var rows = mmuRepoReadAll_(tableName, options);
   for (var i = 0; i < rows.length; i++) {
     if (String(rows[i][pk]) === targetId) {
       return rows[i];
@@ -242,8 +242,8 @@ function mmuRepoGetById(tableName, id, options) {
  * @param {Object=} options
  * @return {Array<Object>}
  */
-function mmuRepoList(tableName, filter, options) {
-  var rows = mmuRepoReadAll(tableName, options);
+function mmuRepoList_(tableName, filter, options) {
+  var rows = mmuRepoReadAll_(tableName, options);
   if (!filter) {
     return rows;
   }
@@ -269,32 +269,32 @@ function mmuRepoList(tableName, filter, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuRepoInsert(tableName, recordInput, options) {
+function mmuRepoInsert_(tableName, recordInput, options) {
   if (!recordInput || typeof recordInput !== 'object' || Array.isArray(recordInput)) {
     throw new Error('Record input untuk insert harus berupa objek.');
   }
 
-  return mmuWithWriteLock(function () {
-    var ss = mmuOpenSpreadsheet(options);
-    var ref = mmuRequireSheet(ss, tableName);
-    var matrix = mmuReadSheetMatrix(ref.sheet);
-    var headerMap = mmuBuildHeaderIndexMap(matrix.headers, ref.tableDef);
+  return mmuWithWriteLock_(function () {
+    var ss = mmuOpenSpreadsheet_(options);
+    var ref = mmuRequireSheet_(ss, tableName);
+    var matrix = mmuReadSheetMatrix_(ref.sheet);
+    var headerMap = mmuBuildHeaderIndexMap_(matrix.headers, ref.tableDef);
     var pk = ref.tableDef.primaryKey;
 
     var record = Object.assign({}, recordInput);
     var suppliedId = record[pk] !== undefined && record[pk] !== null ? String(record[pk]).trim() : '';
-    var finalId = suppliedId || mmuGenerateId(ref.tableDef.idPrefix);
+    var finalId = suppliedId || mmuGenerateId_(ref.tableDef.idPrefix);
     record[pk] = finalId;
 
     var pkIdx = headerMap[pk];
     for (var r = 0; r < matrix.rows.length; r++) {
-      var existingId = String(mmuNormalizeCellRead(matrix.rows[r][pkIdx]) || '').trim();
+      var existingId = String(mmuNormalizeCellRead_(matrix.rows[r][pkIdx]) || '').trim();
       if (existingId && existingId === finalId) {
         throw new Error('DUPLICATE_ID: ID "' + finalId + '" sudah ada di tabel ' + tableName);
       }
     }
 
-    var nowIso = mmuFormatWibIso();
+    var nowIso = mmuFormatWibIso_();
     if (headerMap.created_at !== undefined && !record.created_at) {
       record.created_at = nowIso;
     }
@@ -302,11 +302,11 @@ function mmuRepoInsert(tableName, recordInput, options) {
       record.updated_at = nowIso;
     }
 
-    var rowValues = mmuObjectToRow(record, matrix.headers);
+    var rowValues = mmuObjectToRow_(record, matrix.headers);
     var nextRow = ref.sheet.getLastRow() + 1;
     ref.sheet.getRange(nextRow, 1, 1, matrix.headers.length).setValues([rowValues]);
 
-    return mmuRowToObject(rowValues, matrix.headers).record;
+    return mmuRowToObject_(rowValues, matrix.headers).record;
   }, options);
 }
 
@@ -318,7 +318,7 @@ function mmuRepoInsert(tableName, recordInput, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuRepoUpdate(tableName, id, patch, options) {
+function mmuRepoUpdate_(tableName, id, patch, options) {
   var targetId = String(id || '').trim();
   if (!targetId) {
     throw new Error('ID record wajib diisi untuk update.');
@@ -327,11 +327,11 @@ function mmuRepoUpdate(tableName, id, patch, options) {
     throw new Error('Patch untuk update harus berupa objek.');
   }
 
-  return mmuWithWriteLock(function () {
-    var ss = mmuOpenSpreadsheet(options);
-    var ref = mmuRequireSheet(ss, tableName);
-    var matrix = mmuReadSheetMatrix(ref.sheet);
-    var headerMap = mmuBuildHeaderIndexMap(matrix.headers, ref.tableDef);
+  return mmuWithWriteLock_(function () {
+    var ss = mmuOpenSpreadsheet_(options);
+    var ref = mmuRequireSheet_(ss, tableName);
+    var matrix = mmuReadSheetMatrix_(ref.sheet);
+    var headerMap = mmuBuildHeaderIndexMap_(matrix.headers, ref.tableDef);
     var pk = ref.tableDef.primaryKey;
     var pkIdx = headerMap[pk];
 
@@ -342,10 +342,10 @@ function mmuRepoUpdate(tableName, id, patch, options) {
     var foundRowOffset = -1;
     var currentObj = null;
     for (var r = 0; r < matrix.rows.length; r++) {
-      var existingId = String(mmuNormalizeCellRead(matrix.rows[r][pkIdx]) || '').trim();
+      var existingId = String(mmuNormalizeCellRead_(matrix.rows[r][pkIdx]) || '').trim();
       if (existingId === targetId) {
         foundRowOffset = r;
-        currentObj = mmuRowToObject(matrix.rows[r], matrix.headers).record;
+        currentObj = mmuRowToObject_(matrix.rows[r], matrix.headers).record;
         break;
       }
     }
@@ -367,14 +367,14 @@ function mmuRepoUpdate(tableName, id, patch, options) {
     }
 
     if (headerMap.updated_at !== undefined && patch.updated_at === undefined) {
-      updated.updated_at = mmuFormatWibIso();
+      updated.updated_at = mmuFormatWibIso_();
     }
 
-    var rowValues = mmuObjectToRow(updated, matrix.headers);
+    var rowValues = mmuObjectToRow_(updated, matrix.headers);
     var sheetRowNumber = foundRowOffset + 2;
     ref.sheet.getRange(sheetRowNumber, 1, 1, matrix.headers.length).setValues([rowValues]);
 
-    return mmuRowToObject(rowValues, matrix.headers).record;
+    return mmuRowToObject_(rowValues, matrix.headers).record;
   }, options);
 }
 
@@ -387,8 +387,8 @@ function mmuRepoUpdate(tableName, id, patch, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuRepoSoftDeactivate(tableName, id, actorUserId, reason, options) {
-  var tableDef = mmuGetTableDefinition(tableName);
+function mmuRepoSoftDeactivate_(tableName, id, actorUserId, reason, options) {
+  var tableDef = mmuGetTableDefinition_(tableName);
   if (!tableDef.softDelete) {
     throw new Error('Tabel "' + tableName + '" bersifat append-only / tidak mendukung softDeactivate.');
   }
@@ -402,7 +402,7 @@ function mmuRepoSoftDeactivate(tableName, id, actorUserId, reason, options) {
     patch.cancel_reason = reason;
   }
 
-  return mmuRepoUpdate(tableName, id, patch, options);
+  return mmuRepoUpdate_(tableName, id, patch, options);
 }
 
 /**
@@ -414,17 +414,17 @@ function mmuRepoSoftDeactivate(tableName, id, actorUserId, reason, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuRepoUpsertSetting(settingKey, settingValue, description, actorUserId, options) {
+function mmuRepoUpsertSetting_(settingKey, settingValue, description, actorUserId, options) {
   var key = String(settingKey || '').trim();
   if (!key) {
     throw new Error('setting_key wajib diisi.');
   }
-  var existing = mmuRepoGetById('APP_SETTINGS', key, options);
-  var nowIso = mmuFormatWibIso();
+  var existing = mmuRepoGetById_('APP_SETTINGS', key, options);
+  var nowIso = mmuFormatWibIso_();
   var actor = actorUserId || 'SYSTEM';
 
   if (existing) {
-    return mmuRepoUpdate('APP_SETTINGS', key, {
+    return mmuRepoUpdate_('APP_SETTINGS', key, {
       setting_value: String(settingValue),
       description: description !== undefined ? description : existing.description,
       updated_by: actor,
@@ -432,7 +432,7 @@ function mmuRepoUpsertSetting(settingKey, settingValue, description, actorUserId
     }, options);
   }
 
-  return mmuRepoInsert('APP_SETTINGS', {
+  return mmuRepoInsert_('APP_SETTINGS', {
     setting_key: key,
     setting_value: String(settingValue),
     description: description || '',
@@ -443,16 +443,16 @@ function mmuRepoUpsertSetting(settingKey, settingValue, description, actorUserId
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuOpenSpreadsheet: mmuOpenSpreadsheet,
-    mmuWithWriteLock: mmuWithWriteLock,
-    mmuReadSheetMatrix: mmuReadSheetMatrix,
-    mmuBuildHeaderIndexMap: mmuBuildHeaderIndexMap,
-    mmuRepoReadAll: mmuRepoReadAll,
-    mmuRepoGetById: mmuRepoGetById,
-    mmuRepoList: mmuRepoList,
-    mmuRepoInsert: mmuRepoInsert,
-    mmuRepoUpdate: mmuRepoUpdate,
-    mmuRepoSoftDeactivate: mmuRepoSoftDeactivate,
-    mmuRepoUpsertSetting: mmuRepoUpsertSetting
+    mmuOpenSpreadsheet: mmuOpenSpreadsheet_,
+    mmuWithWriteLock: mmuWithWriteLock_,
+    mmuReadSheetMatrix: mmuReadSheetMatrix_,
+    mmuBuildHeaderIndexMap: mmuBuildHeaderIndexMap_,
+    mmuRepoReadAll: mmuRepoReadAll_,
+    mmuRepoGetById: mmuRepoGetById_,
+    mmuRepoList: mmuRepoList_,
+    mmuRepoInsert: mmuRepoInsert_,
+    mmuRepoUpdate: mmuRepoUpdate_,
+    mmuRepoSoftDeactivate: mmuRepoSoftDeactivate_,
+    mmuRepoUpsertSetting: mmuRepoUpsertSetting_
   };
 }

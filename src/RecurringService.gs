@@ -7,18 +7,18 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgRec = require('./Config.gs');
   var _dbRec = require('./DatabaseService.gs');
   var _authzRec = require('./AuthorizationService.gs');
-  var mmuNewUuid = _cfgRec.mmuNewUuid;
-  var mmuFormatWibIso = _cfgRec.mmuFormatWibIso;
-  var mmuNormalizeBoolean = _cfgRec.mmuNormalizeBoolean;
-  var mmuRepoReadAll = _dbRec.mmuRepoReadAll;
-  var mmuRepoGetById = _dbRec.mmuRepoGetById;
-  var mmuRepoInsert = _dbRec.mmuRepoInsert;
-  var mmuRepoUpdate = _dbRec.mmuRepoUpdate;
-  var mmuWithWriteLock = _dbRec.mmuWithWriteLock;
+  var mmuNewUuid_ = _cfgRec.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgRec.mmuFormatWibIso;
+  var mmuNormalizeBoolean_ = _cfgRec.mmuNormalizeBoolean;
+  var mmuRepoReadAll_ = _dbRec.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbRec.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbRec.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbRec.mmuRepoUpdate;
+  var mmuWithWriteLock_ = _dbRec.mmuWithWriteLock;
   var MMU_ROLES = _authzRec.MMU_ROLES;
-  var mmuAuthError = _authzRec.mmuAuthError;
-  var mmuRequireUser = _authzRec.mmuRequireUser;
-  var mmuRequireRole = _authzRec.mmuRequireRole;
+  var mmuAuthError_ = _authzRec.mmuAuthError;
+  var mmuRequireUser_ = _authzRec.mmuRequireUser;
+  var mmuRequireRole_ = _authzRec.mmuRequireRole;
 }
 
 var MMU_RECURRING_FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY'];
@@ -29,7 +29,7 @@ var MMU_RECURRING_FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY'];
  * @param {string} dateYmd ('YYYY-MM-DD')
  * @return {string}
  */
-function mmuComputeRecurringPeriodKey(frequency, dateYmd) {
+function mmuComputeRecurringPeriodKey_(frequency, dateYmd) {
   var freq = String(frequency || 'DAILY').toUpperCase();
   if (freq === 'MONTHLY') {
     return dateYmd.slice(0, 7); // YYYY-MM
@@ -53,21 +53,21 @@ function mmuComputeRecurringPeriodKey(frequency, dateYmd) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createRecurringTemplate(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
     if (!payload || !String(payload.title || '').trim()) {
-      throw mmuAuthError('INVALID_INPUT', 'Judul template wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'Judul template wajib diisi.');
     }
     var freq = String(payload.frequency || 'DAILY').trim().toUpperCase();
     if (MMU_RECURRING_FREQUENCIES.indexOf(freq) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Frekuensi harus DAILY, WEEKLY, atau MONTHLY.');
+      throw mmuAuthError_('INVALID_INPUT', 'Frekuensi harus DAILY, WEEKLY, atau MONTHLY.');
     }
 
-    var tpl = mmuRepoInsert('TASK_TEMPLATES', {
+    var tpl = mmuRepoInsert_('TASK_TEMPLATES', {
       title: String(payload.title).trim(),
       description: String(payload.description || '').trim(),
       category: String(payload.category || 'Preventive Maintenance').trim(),
@@ -82,8 +82,8 @@ function createRecurringTemplate(sessionToken, payload, options) {
       updated_by: ctx.user.user_id
     }, opts);
 
-    var startDate = String(payload.start_date || mmuFormatWibIso().slice(0, 10)).trim();
-    var rule = mmuRepoInsert('RECURRING_RULES', {
+    var startDate = String(payload.start_date || mmuFormatWibIso_().slice(0, 10)).trim();
+    var rule = mmuRepoInsert_('RECURRING_RULES', {
       template_id: tpl.template_id,
       frequency: freq,
       interval_value: Number(payload.interval_value || 1),
@@ -118,20 +118,20 @@ function createRecurringTemplate(sessionToken, payload, options) {
  * @param {Object=} options ({ targetDateWib })
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function generateDueRecurringTasks(options) {
-  var requestId = mmuNewUuid();
+function generateDueRecurringTasks_(options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var result = mmuWithWriteLock(function () {
-      var todayWib = opts.targetDateWib || mmuFormatWibIso().slice(0, 10);
-      var rules = mmuRepoReadAll('RECURRING_RULES', opts);
-      var existingTasks = mmuRepoReadAll('TASKS', opts);
+    var result = mmuWithWriteLock_(function () {
+      var todayWib = opts.targetDateWib || mmuFormatWibIso_().slice(0, 10);
+      var rules = mmuRepoReadAll_('RECURRING_RULES', opts);
+      var existingTasks = mmuRepoReadAll_('TASKS', opts);
 
       var generated = [];
       var skipped = [];
 
       rules.forEach(function (rule) {
-        if (!mmuNormalizeBoolean(rule.active)) {
+        if (!mmuNormalizeBoolean_(rule.active)) {
           skipped.push({ ruleId: rule.recurring_rule_id, reason: 'INACTIVE' });
           return;
         }
@@ -145,7 +145,7 @@ function generateDueRecurringTasks(options) {
           return;
         }
 
-        var periodKey = mmuComputeRecurringPeriodKey(rule.frequency, todayWib);
+        var periodKey = mmuComputeRecurringPeriodKey_(rule.frequency, todayWib);
         var sourceRef = rule.recurring_rule_id + ':' + periodKey;
 
         // Idempotency guard 1 & 2: cek last_generated_period dan cek record TASKS yang sudah ada
@@ -157,13 +157,13 @@ function generateDueRecurringTasks(options) {
           return;
         }
 
-        var tpl = mmuRepoGetById('TASK_TEMPLATES', rule.template_id, opts);
-        if (!tpl || !mmuNormalizeBoolean(tpl.active)) {
+        var tpl = mmuRepoGetById_('TASK_TEMPLATES', rule.template_id, opts);
+        if (!tpl || !mmuNormalizeBoolean_(tpl.active)) {
           skipped.push({ ruleId: rule.recurring_rule_id, reason: 'TEMPLATE_INACTIVE' });
           return;
         }
 
-        var createdTask = mmuRepoInsert('TASKS', {
+        var createdTask = mmuRepoInsert_('TASKS', {
           title: tpl.title,
           description: tpl.description,
           category: tpl.category,
@@ -187,11 +187,11 @@ function generateDueRecurringTasks(options) {
           updated_by: 'SYSTEM_RECURRING'
         }, opts);
 
-        mmuRepoUpdate('RECURRING_RULES', rule.recurring_rule_id, {
+        mmuRepoUpdate_('RECURRING_RULES', rule.recurring_rule_id, {
           last_generated_period: periodKey
         }, opts);
 
-        mmuRepoInsert('AUDIT_LOG', {
+        mmuRepoInsert_('AUDIT_LOG', {
           actor_user_id: 'SYSTEM_RECURRING',
           action: 'RECURRING_TASK_GENERATED',
           entity_type: 'TASK',
@@ -225,8 +225,8 @@ function generateDueRecurringTasks(options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuComputeRecurringPeriodKey: mmuComputeRecurringPeriodKey,
+    mmuComputeRecurringPeriodKey: mmuComputeRecurringPeriodKey_,
     createRecurringTemplate: createRecurringTemplate,
-    generateDueRecurringTasks: generateDueRecurringTasks
+    generateDueRecurringTasks: generateDueRecurringTasks_
   };
 }

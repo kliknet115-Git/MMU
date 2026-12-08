@@ -24,12 +24,12 @@ test('Seluruh file UI Stage 3 tersedia dan terhubung dari Index.html', () => {
   }
 
   const indexHtml = readSrc('Index.html');
-  assert.match(indexHtml, /include\('Styles'\)/);
-  assert.match(indexHtml, /include\('partials\/Login'\)/);
-  assert.match(indexHtml, /include\('partials\/DashboardManager'\)/);
-  assert.match(indexHtml, /include\('partials\/DashboardOfficer'\)/);
-  assert.match(indexHtml, /include\('partials\/DashboardTechnician'\)/);
-  assert.match(indexHtml, /include\('Scripts'\)/);
+  assert.match(indexHtml, /include_\('Styles'\)/);
+  assert.match(indexHtml, /include_\('partials\/Login'\)/);
+  assert.match(indexHtml, /include_\('partials\/DashboardManager'\)/);
+  assert.match(indexHtml, /include_\('partials\/DashboardOfficer'\)/);
+  assert.match(indexHtml, /include_\('partials\/DashboardTechnician'\)/);
+  assert.match(indexHtml, /include_\('Scripts'\)/);
 });
 
 test('Desain konsisten Industrial Integrity (#1B263B, #F8F9FF, Inter) dan label Indonesia', () => {
@@ -52,6 +52,6 @@ test('Desain konsisten Industrial Integrity (#1B263B, #F8F9FF, Inter) dan label 
 test('Code.gs memakai HtmlService template Index dan tidak menghubungkan Telegram', () => {
   const code = readSrc('Code.gs');
   assert.match(code, /createTemplateFromFile\('Index'\)/);
-  assert.match(code, /function include\s*\(/);
+  assert.match(code, /function include_\s*\(/);
   assert.doesNotMatch(code, /UrlFetchApp/);
 });

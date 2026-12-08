@@ -4,7 +4,7 @@ Aplikasi monitoring eksekusi pemeliharaan, kepemilikan tugas, target departemen,
 
 ## Status Saat Ini
 
-- **Stage aktif:** Stage 7 — Weekly & Monthly Performance Review (Stage 0–6 selesai)
+- **Stage aktif:** Stage 8 — QA & Release Readiness (Seluruh Stage 0–8 selesai; menunggu persetujuan rilis pilot/produksi)
 - **Keputusan Auth Stage 2:** Verified Email OTP + Server-Side Session (kombinasi akun `@dahana.id` & `@gmail.com`)
 - **Dokumen rujukan utama:**
   - [PRD/MMU_PRD_v1_0.md](PRD/MMU_PRD_v1_0.md)

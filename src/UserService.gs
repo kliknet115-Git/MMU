@@ -7,21 +7,21 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgUsr = require('./Config.gs');
   var _dbUsr = require('./DatabaseService.gs');
   var _authzUsr = require('./AuthorizationService.gs');
-  var mmuNewUuid = _cfgUsr.mmuNewUuid;
-  var mmuNormalizeBoolean = _cfgUsr.mmuNormalizeBoolean;
-  var mmuNormalizeEmail = _cfgUsr.mmuNormalizeEmail;
-  var mmuRepoReadAll = _dbUsr.mmuRepoReadAll;
-  var mmuRepoGetById = _dbUsr.mmuRepoGetById;
-  var mmuRepoInsert = _dbUsr.mmuRepoInsert;
-  var mmuRepoUpdate = _dbUsr.mmuRepoUpdate;
-  var mmuRepoSoftDeactivate = _dbUsr.mmuRepoSoftDeactivate;
+  var mmuNewUuid_ = _cfgUsr.mmuNewUuid;
+  var mmuNormalizeBoolean_ = _cfgUsr.mmuNormalizeBoolean;
+  var mmuNormalizeEmail_ = _cfgUsr.mmuNormalizeEmail;
+  var mmuRepoReadAll_ = _dbUsr.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbUsr.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbUsr.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbUsr.mmuRepoUpdate;
+  var mmuRepoSoftDeactivate_ = _dbUsr.mmuRepoSoftDeactivate;
   var MMU_ROLES = _authzUsr.MMU_ROLES;
-  var mmuAuthError = _authzUsr.mmuAuthError;
-  var mmuRequireUser = _authzUsr.mmuRequireUser;
-  var mmuRequireRole = _authzUsr.mmuRequireRole;
-  var mmuIsUserInOfficerScope = _authzUsr.mmuIsUserInOfficerScope;
-  var mmuRequireRecordScope = _authzUsr.mmuRequireRecordScope;
-  var mmuSanitizeUserForClient = _authzUsr.mmuSanitizeUserForClient;
+  var mmuAuthError_ = _authzUsr.mmuAuthError;
+  var mmuRequireUser_ = _authzUsr.mmuRequireUser;
+  var mmuRequireRole_ = _authzUsr.mmuRequireRole;
+  var mmuIsUserInOfficerScope_ = _authzUsr.mmuIsUserInOfficerScope;
+  var mmuRequireRecordScope_ = _authzUsr.mmuRequireRecordScope;
+  var mmuSanitizeUserForClient_ = _authzUsr.mmuSanitizeUserForClient;
 }
 
 /**
@@ -31,22 +31,22 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listUsers(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var actor = ctx.user;
-    var allUsers = mmuRepoReadAll('USERS', opts);
+    var allUsers = mmuRepoReadAll_('USERS', opts);
 
     var filtered = allUsers.filter(function (u) {
       if (actor.role === MMU_ROLES.MANAGER) {
         return true;
       }
       if (actor.role === MMU_ROLES.OFFICER) {
-        return mmuIsUserInOfficerScope(actor, u.user_id, opts);
+        return mmuIsUserInOfficerScope_(actor, u.user_id, opts);
       }
       return u.user_id === actor.user_id;
-    }).map(mmuSanitizeUserForClient);
+    }).map(mmuSanitizeUserForClient_);
 
     return {
       ok: true,
@@ -72,11 +72,11 @@ function listUsers(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function getUserById(sessionToken, targetUserId, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var target = mmuRepoGetById('USERS', targetUserId, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var target = mmuRepoGetById_('USERS', targetUserId, opts);
     if (!target) {
       return {
         ok: false,
@@ -86,11 +86,11 @@ function getUserById(sessionToken, targetUserId, options) {
       };
     }
 
-    mmuRequireRecordScope(ctx.user, 'USER', target, 'READ', opts);
+    mmuRequireRecordScope_(ctx.user, 'USER', target, 'READ', opts);
 
     return {
       ok: true,
-      data: { user: mmuSanitizeUserForClient(target) },
+      data: { user: mmuSanitizeUserForClient_(target) },
       error: null,
       requestId: requestId
     };
@@ -112,38 +112,38 @@ function getUserById(sessionToken, targetUserId, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createUser(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
 
     if (!payload || typeof payload !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Payload pengguna tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Payload pengguna tidak valid.');
     }
 
     var fullName = String(payload.full_name || '').trim();
-    var email = mmuNormalizeEmail(payload.email);
+    var email = mmuNormalizeEmail_(payload.email);
     var role = String(payload.role || '').trim().toUpperCase();
 
     if (!fullName) {
-      throw mmuAuthError('INVALID_INPUT', 'Nama lengkap wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'Nama lengkap wajib diisi.');
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw mmuAuthError('INVALID_INPUT', 'Format email tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Format email tidak valid.');
     }
     if (!MMU_ROLES[role]) {
-      throw mmuAuthError('INVALID_ROLE', 'Role harus MANAGER, OFFICER, atau TECHNICIAN.');
+      throw mmuAuthError_('INVALID_ROLE', 'Role harus MANAGER, OFFICER, atau TECHNICIAN.');
     }
 
-    var existingUsers = mmuRepoReadAll('USERS', opts);
+    var existingUsers = mmuRepoReadAll_('USERS', opts);
     for (var i = 0; i < existingUsers.length; i++) {
-      if (mmuNormalizeEmail(existingUsers[i].email) === email) {
-        throw mmuAuthError('DUPLICATE_EMAIL', 'Email sudah terdaftar di direktori pengguna.');
+      if (mmuNormalizeEmail_(existingUsers[i].email) === email) {
+        throw mmuAuthError_('DUPLICATE_EMAIL', 'Email sudah terdaftar di direktori pengguna.');
       }
     }
 
-    var created = mmuRepoInsert('USERS', {
+    var created = mmuRepoInsert_('USERS', {
       full_name: fullName,
       email: email,
       role: role,
@@ -153,27 +153,27 @@ function createUser(sessionToken, payload, options) {
       telegram_chat_id: '',
       telegram_username: '',
       telegram_link_status: 'UNLINKED',
-      active: payload.active !== undefined ? mmuNormalizeBoolean(payload.active) : true,
+      active: payload.active !== undefined ? mmuNormalizeBoolean_(payload.active) : true,
       notification_enabled: payload.notification_enabled !== undefined
-        ? mmuNormalizeBoolean(payload.notification_enabled)
+        ? mmuNormalizeBoolean_(payload.notification_enabled)
         : false,
       created_by: ctx.user.user_id,
       updated_by: ctx.user.user_id
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'USER_CREATED',
       entity_type: 'USER',
       entity_id: created.user_id,
       before_json: '{}',
-      after_json: JSON.stringify(mmuSanitizeUserForClient(created)),
+      after_json: JSON.stringify(mmuSanitizeUserForClient_(created)),
       reason: String(payload.reason || 'Penambahan pengguna baru oleh Manager')
     }, opts);
 
     return {
       ok: true,
-      data: { user: mmuSanitizeUserForClient(created) },
+      data: { user: mmuSanitizeUserForClient_(created) },
       error: null,
       requestId: requestId
     };
@@ -196,19 +196,19 @@ function createUser(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function updateUser(sessionToken, targetUserId, patch, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
 
-    var existing = mmuRepoGetById('USERS', targetUserId, opts);
+    var existing = mmuRepoGetById_('USERS', targetUserId, opts);
     if (!existing) {
-      throw mmuAuthError('USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+      throw mmuAuthError_('USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
     }
 
     if (!patch || typeof patch !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Patch pembaruan tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Patch pembaruan tidak valid.');
     }
 
     var safePatch = { updated_by: ctx.user.user_id };
@@ -223,46 +223,46 @@ function updateUser(sessionToken, targetUserId, patch, options) {
         continue;
       }
       if (field === 'email') {
-        var normEmail = mmuNormalizeEmail(patch.email);
+        var normEmail = mmuNormalizeEmail_(patch.email);
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail)) {
-          throw mmuAuthError('INVALID_INPUT', 'Format email tidak valid.');
+          throw mmuAuthError_('INVALID_INPUT', 'Format email tidak valid.');
         }
-        var allUsers = mmuRepoReadAll('USERS', opts);
+        var allUsers = mmuRepoReadAll_('USERS', opts);
         for (var u = 0; u < allUsers.length; u++) {
-          if (allUsers[u].user_id !== targetUserId && mmuNormalizeEmail(allUsers[u].email) === normEmail) {
-            throw mmuAuthError('DUPLICATE_EMAIL', 'Email sudah digunakan pengguna lain.');
+          if (allUsers[u].user_id !== targetUserId && mmuNormalizeEmail_(allUsers[u].email) === normEmail) {
+            throw mmuAuthError_('DUPLICATE_EMAIL', 'Email sudah digunakan pengguna lain.');
           }
         }
         safePatch.email = normEmail;
       } else if (field === 'role') {
         var nextRole = String(patch.role || '').trim().toUpperCase();
         if (!MMU_ROLES[nextRole]) {
-          throw mmuAuthError('INVALID_ROLE', 'Role tidak valid.');
+          throw mmuAuthError_('INVALID_ROLE', 'Role tidak valid.');
         }
         safePatch.role = nextRole;
       } else if (field === 'active' || field === 'notification_enabled') {
-        safePatch[field] = mmuNormalizeBoolean(patch[field]);
+        safePatch[field] = mmuNormalizeBoolean_(patch[field]);
       } else {
         safePatch[field] = String(patch[field]).trim();
       }
     }
 
-    var updated = mmuRepoUpdate('USERS', targetUserId, safePatch, opts);
+    var updated = mmuRepoUpdate_('USERS', targetUserId, safePatch, opts);
     var roleChanged = safePatch.role && safePatch.role !== existing.role;
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: roleChanged ? 'USER_ROLE_CHANGED' : 'USER_UPDATED',
       entity_type: 'USER',
       entity_id: targetUserId,
-      before_json: JSON.stringify(mmuSanitizeUserForClient(existing)),
-      after_json: JSON.stringify(mmuSanitizeUserForClient(updated)),
+      before_json: JSON.stringify(mmuSanitizeUserForClient_(existing)),
+      after_json: JSON.stringify(mmuSanitizeUserForClient_(updated)),
       reason: String(patch.reason || 'Pembaruan data pengguna oleh Manager')
     }, opts);
 
     return {
       ok: true,
-      data: { user: mmuSanitizeUserForClient(updated) },
+      data: { user: mmuSanitizeUserForClient_(updated) },
       error: null,
       requestId: requestId
     };
@@ -285,36 +285,36 @@ function updateUser(sessionToken, targetUserId, patch, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function deactivateUser(sessionToken, targetUserId, reason, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
 
     if (targetUserId === ctx.user.user_id) {
-      throw mmuAuthError('SELF_DEACTIVATE_BLOCKED', 'Manager tidak dapat menonaktifkan akunnya sendiri.');
+      throw mmuAuthError_('SELF_DEACTIVATE_BLOCKED', 'Manager tidak dapat menonaktifkan akunnya sendiri.');
     }
 
-    var existing = mmuRepoGetById('USERS', targetUserId, opts);
+    var existing = mmuRepoGetById_('USERS', targetUserId, opts);
     if (!existing) {
-      throw mmuAuthError('USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
+      throw mmuAuthError_('USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
     }
 
-    var updated = mmuRepoSoftDeactivate('USERS', targetUserId, ctx.user.user_id, '', opts);
+    var updated = mmuRepoSoftDeactivate_('USERS', targetUserId, ctx.user.user_id, '', opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'USER_DEACTIVATED',
       entity_type: 'USER',
       entity_id: targetUserId,
-      before_json: JSON.stringify(mmuSanitizeUserForClient(existing)),
-      after_json: JSON.stringify(mmuSanitizeUserForClient(updated)),
+      before_json: JSON.stringify(mmuSanitizeUserForClient_(existing)),
+      after_json: JSON.stringify(mmuSanitizeUserForClient_(updated)),
       reason: String(reason || 'Penonaktifan pengguna oleh Manager')
     }, opts);
 
     return {
       ok: true,
-      data: { user: mmuSanitizeUserForClient(updated) },
+      data: { user: mmuSanitizeUserForClient_(updated) },
       error: null,
       requestId: requestId
     };
@@ -337,15 +337,15 @@ function deactivateUser(sessionToken, targetUserId, reason, options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function bootstrapInitialManager(fullName, emailInput, discipline, options) {
-  var requestId = mmuNewUuid();
+function bootstrapInitialManager_(fullName, emailInput, discipline, options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
     if (!opts.skipOwnerCheck && typeof Session !== 'undefined') {
       var activeEmail = '';
       var effectiveEmail = '';
-      try { activeEmail = mmuNormalizeEmail(Session.getActiveUser().getEmail()); } catch (e1) { activeEmail = ''; }
-      try { effectiveEmail = mmuNormalizeEmail(Session.getEffectiveUser().getEmail()); } catch (e2) { effectiveEmail = ''; }
+      try { activeEmail = mmuNormalizeEmail_(Session.getActiveUser().getEmail()); } catch (e1) { activeEmail = ''; }
+      try { effectiveEmail = mmuNormalizeEmail_(Session.getEffectiveUser().getEmail()); } catch (e2) { effectiveEmail = ''; }
       if (!effectiveEmail || activeEmail !== effectiveEmail) {
         return {
           ok: false,
@@ -355,7 +355,7 @@ function bootstrapInitialManager(fullName, emailInput, discipline, options) {
         };
       }
     }
-    var email = mmuNormalizeEmail(emailInput);
+    var email = mmuNormalizeEmail_(emailInput);
     var name = String(fullName || '').trim();
     if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return {
@@ -366,9 +366,9 @@ function bootstrapInitialManager(fullName, emailInput, discipline, options) {
       };
     }
 
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var activeManagers = users.filter(function (u) {
-      return u.role === MMU_ROLES.MANAGER && mmuNormalizeBoolean(u.active);
+      return u.role === MMU_ROLES.MANAGER && mmuNormalizeBoolean_(u.active);
     });
     if (activeManagers.length > 0) {
       return {
@@ -382,7 +382,7 @@ function bootstrapInitialManager(fullName, emailInput, discipline, options) {
       };
     }
 
-    var created = mmuRepoInsert('USERS', {
+    var created = mmuRepoInsert_('USERS', {
       full_name: name,
       email: email,
       role: MMU_ROLES.MANAGER,
@@ -398,19 +398,19 @@ function bootstrapInitialManager(fullName, emailInput, discipline, options) {
       updated_by: 'SYSTEM_BOOTSTRAP'
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: 'SYSTEM_BOOTSTRAP',
       action: 'USER_BOOTSTRAPPED',
       entity_type: 'USER',
       entity_id: created.user_id,
       before_json: '{}',
-      after_json: JSON.stringify(mmuSanitizeUserForClient(created)),
+      after_json: JSON.stringify(mmuSanitizeUserForClient_(created)),
       reason: 'Inisialisasi Manager awal dari GAS IDE'
     }, opts);
 
     return {
       ok: true,
-      data: { user: mmuSanitizeUserForClient(created) },
+      data: { user: mmuSanitizeUserForClient_(created) },
       error: null,
       requestId: requestId
     };
@@ -431,6 +431,6 @@ if (typeof module !== 'undefined' && module.exports) {
     createUser: createUser,
     updateUser: updateUser,
     deactivateUser: deactivateUser,
-    bootstrapInitialManager: bootstrapInitialManager
+    bootstrapInitialManager: bootstrapInitialManager_
   };
 }

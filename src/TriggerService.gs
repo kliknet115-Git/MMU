@@ -7,21 +7,21 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _tgTrg = require('./TelegramService.gs');
   var _ntfTrg = require('./NotificationService.gs');
   var _recTrg = require('./RecurringService.gs');
-  var mmuNewUuid = _cfgTrg.mmuNewUuid;
-  var pollTelegramUpdates = _tgTrg.pollTelegramUpdates;
-  var scheduleReminders = _ntfTrg.scheduleReminders;
-  var processNotificationQueue = _ntfTrg.processNotificationQueue;
-  var generateDueRecurringTasks = _recTrg.generateDueRecurringTasks;
+  var mmuNewUuid_ = _cfgTrg.mmuNewUuid;
+  var pollTelegramUpdates_ = _tgTrg.pollTelegramUpdates;
+  var scheduleReminders_ = _ntfTrg.scheduleReminders;
+  var processNotificationQueue_ = _ntfTrg.processNotificationQueue;
+  var generateDueRecurringTasks_ = _recTrg.generateDueRecurringTasks;
 }
 
 /**
  * Fungsi trigger periodik untuk polling Telegram, pengingat, antrean notifikasi, dan recurring tasks.
  */
-function runScheduledMmuJobs() {
-  pollTelegramUpdates();
-  generateDueRecurringTasks();
-  scheduleReminders();
-  processNotificationQueue();
+function runScheduledMmuJobs_() {
+  pollTelegramUpdates_();
+  generateDueRecurringTasks_();
+  scheduleReminders_();
+  processNotificationQueue_();
 }
 
 /**
@@ -29,8 +29,8 @@ function runScheduledMmuJobs() {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function setupStage6Triggers(options) {
-  var requestId = mmuNewUuid();
+function setupStage6Triggers_(options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
     var scriptApp = opts.scriptApp || (typeof ScriptApp !== 'undefined' ? ScriptApp : null);
@@ -41,15 +41,21 @@ function setupStage6Triggers(options) {
     var existing = scriptApp.getProjectTriggers();
     var existingHandlers = {};
     existing.forEach(function (tr) {
-      existingHandlers[tr.getHandlerFunction()] = true;
+      var fnName = tr.getHandlerFunction();
+      // Bersihkan trigger lama tanpa akhiran '_' hasil Stage 6 sebelum hardening
+      if ((fnName === 'pollTelegramUpdates' || fnName === 'runScheduledMmuJobs') && typeof scriptApp.deleteTrigger === 'function') {
+        scriptApp.deleteTrigger(tr);
+        return;
+      }
+      existingHandlers[fnName] = true;
     });
 
     var created = [];
     var unchanged = [];
 
     var specs = [
-      { handler: 'pollTelegramUpdates', everyMinutes: 1 },
-      { handler: 'runScheduledMmuJobs', everyMinutes: 5 }
+      { handler: 'pollTelegramUpdates_', everyMinutes: 1 },
+      { handler: 'runScheduledMmuJobs_', everyMinutes: 5 }
     ];
 
     specs.forEach(function (spec) {
@@ -82,7 +88,7 @@ function setupStage6Triggers(options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    runScheduledMmuJobs: runScheduledMmuJobs,
-    setupStage6Triggers: setupStage6Triggers
+    runScheduledMmuJobs: runScheduledMmuJobs_,
+    setupStage6Triggers: setupStage6Triggers_
   };
 }

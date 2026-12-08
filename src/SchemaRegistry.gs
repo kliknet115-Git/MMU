@@ -263,7 +263,7 @@ var MMU_TABLE_DEFINITIONS = {
  * @param {string} tableName
  * @return {Object}
  */
-function mmuGetTableDefinition(tableName) {
+function mmuGetTableDefinition_(tableName) {
   var def = MMU_TABLE_DEFINITIONS[tableName];
   if (!def) {
     throw new Error('Tabel tidak terdaftar di SchemaRegistry: ' + tableName);
@@ -276,7 +276,7 @@ function mmuGetTableDefinition(tableName) {
  * @param {number} maxStage
  * @return {Array<Object>}
  */
-function mmuGetTablesForStage(maxStage) {
+function mmuGetTablesForStage_(maxStage) {
   var stageLimit = Number(maxStage);
   return Object.keys(MMU_TABLE_DEFINITIONS)
     .map(function (key) { return MMU_TABLE_DEFINITIONS[key]; })
@@ -288,7 +288,7 @@ function mmuGetTablesForStage(maxStage) {
  * @param {number} currentStage
  * @return {Array<Object>}
  */
-function mmuGetFutureTablesAfterStage(currentStage) {
+function mmuGetFutureTablesAfterStage_(currentStage) {
   var stageLimit = Number(currentStage);
   return Object.keys(MMU_TABLE_DEFINITIONS)
     .map(function (key) { return MMU_TABLE_DEFINITIONS[key]; })
@@ -298,8 +298,8 @@ function mmuGetFutureTablesAfterStage(currentStage) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MMU_TABLE_DEFINITIONS: MMU_TABLE_DEFINITIONS,
-    mmuGetTableDefinition: mmuGetTableDefinition,
-    mmuGetTablesForStage: mmuGetTablesForStage,
-    mmuGetFutureTablesAfterStage: mmuGetFutureTablesAfterStage
+    mmuGetTableDefinition: mmuGetTableDefinition_,
+    mmuGetTablesForStage: mmuGetTablesForStage_,
+    mmuGetFutureTablesAfterStage: mmuGetFutureTablesAfterStage_
   };
 }

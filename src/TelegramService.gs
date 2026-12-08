@@ -9,23 +9,23 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _dbTg = require('./DatabaseService.gs');
   var _authzTg = require('./AuthorizationService.gs');
   var MMU_CONFIG = _cfgTg.MMU_CONFIG;
-  var mmuNewUuid = _cfgTg.mmuNewUuid;
-  var mmuFormatWibIso = _cfgTg.mmuFormatWibIso;
-  var mmuSha256Hex = _cfgTg.mmuSha256Hex;
-  var mmuConstantTimeEqual = _cfgTg.mmuConstantTimeEqual;
-  var mmuNormalizeBoolean = _cfgTg.mmuNormalizeBoolean;
-  var mmuGetOrCreateAuthPepper = _cfgTg.mmuGetOrCreateAuthPepper;
-  var mmuRepoReadAll = _dbTg.mmuRepoReadAll;
-  var mmuRepoGetById = _dbTg.mmuRepoGetById;
-  var mmuRepoInsert = _dbTg.mmuRepoInsert;
-  var mmuRepoUpdate = _dbTg.mmuRepoUpdate;
-  var mmuWithWriteLock = _dbTg.mmuWithWriteLock;
+  var mmuNewUuid_ = _cfgTg.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgTg.mmuFormatWibIso;
+  var mmuSha256Hex_ = _cfgTg.mmuSha256Hex;
+  var mmuConstantTimeEqual_ = _cfgTg.mmuConstantTimeEqual;
+  var mmuNormalizeBoolean_ = _cfgTg.mmuNormalizeBoolean;
+  var mmuGetOrCreateAuthPepper_ = _cfgTg.mmuGetOrCreateAuthPepper;
+  var mmuRepoReadAll_ = _dbTg.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbTg.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbTg.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbTg.mmuRepoUpdate;
+  var mmuWithWriteLock_ = _dbTg.mmuWithWriteLock;
   var MMU_ROLES = _authzTg.MMU_ROLES;
-  var mmuAuthError = _authzTg.mmuAuthError;
-  var mmuGetAuthCache = _authzTg.mmuGetAuthCache;
-  var mmuNowMs = _authzTg.mmuNowMs;
-  var mmuRequireUser = _authzTg.mmuRequireUser;
-  var mmuRequireRole = _authzTg.mmuRequireRole;
+  var mmuAuthError_ = _authzTg.mmuAuthError;
+  var mmuGetAuthCache_ = _authzTg.mmuGetAuthCache;
+  var mmuNowMs_ = _authzTg.mmuNowMs;
+  var mmuRequireUser_ = _authzTg.mmuRequireUser;
+  var mmuRequireRole_ = _authzTg.mmuRequireRole;
 }
 
 /**
@@ -33,7 +33,7 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuTgGetProps(options) {
+function mmuTgGetProps_(options) {
   var opts = options || {};
   if (opts.properties) return opts.properties;
   if (typeof PropertiesService !== 'undefined') {
@@ -47,8 +47,8 @@ function mmuTgGetProps(options) {
  * @param {Object=} options
  * @return {string}
  */
-function mmuGetTelegramBotToken(options) {
-  var props = mmuTgGetProps(options);
+function mmuGetTelegramBotToken_(options) {
+  var props = mmuTgGetProps_(options);
   var token = props.getProperty(MMU_CONFIG.PROPERTY_KEYS.TELEGRAM_BOT_TOKEN);
   if (!token || !String(token).trim()) {
     throw new Error('Script Property MMU_TELEGRAM_BOT_TOKEN belum dikonfigurasi.');
@@ -62,7 +62,7 @@ function mmuGetTelegramBotToken(options) {
  * @param {string=} token
  * @return {string}
  */
-function mmuSanitizeTelegramLog(text, token) {
+function mmuSanitizeTelegramLog_(text, token) {
   var s = String(text || '');
   if (token) {
     s = s.split(token).join('[REDACTED_BOT_TOKEN]');
@@ -75,8 +75,8 @@ function mmuSanitizeTelegramLog(text, token) {
  * @param {Object=} options
  * @return {{ testMode: boolean, testChatId: string }}
  */
-function mmuGetTelegramTestConfig(options) {
-  var props = mmuTgGetProps(options);
+function mmuGetTelegramTestConfig_(options) {
+  var props = mmuTgGetProps_(options);
   var rawMode = props.getProperty(MMU_CONFIG.PROPERTY_KEYS.TELEGRAM_TEST_MODE);
   var testMode = rawMode === null || rawMode === undefined ? true : String(rawMode).toLowerCase() !== 'false';
   var testChatId = String(props.getProperty(MMU_CONFIG.PROPERTY_KEYS.TELEGRAM_TEST_CHAT_ID) || '').trim();
@@ -90,9 +90,9 @@ function mmuGetTelegramTestConfig(options) {
  * @param {Object=} options
  * @return {{ httpStatus: number, ok: boolean, result: *, errorCode: number|string|null, description: string, retryAfter: number|null, durationMs: number }}
  */
-function mmuCallTelegramApi(method, payload, options) {
+function mmuCallTelegramApi_(method, payload, options) {
   var opts = options || {};
-  var token = mmuGetTelegramBotToken(opts);
+  var token = mmuGetTelegramBotToken_(opts);
   var url = 'https://api.telegram.org/bot' + token + '/' + method;
   var startMs = Date.now();
 
@@ -136,7 +136,7 @@ function mmuCallTelegramApi(method, payload, options) {
       ok: Boolean(parsed.ok) && statusCode >= 200 && statusCode < 300,
       result: parsed.result !== undefined ? parsed.result : null,
       errorCode: parsed.error_code || (parsed.ok ? null : statusCode),
-      description: mmuSanitizeTelegramLog(parsed.description || '', token),
+      description: mmuSanitizeTelegramLog_(parsed.description || '', token),
       retryAfter: parsed.parameters && parsed.parameters.retry_after
         ? Number(parsed.parameters.retry_after)
         : null,
@@ -148,7 +148,7 @@ function mmuCallTelegramApi(method, payload, options) {
       ok: false,
       result: null,
       errorCode: 'NETWORK_ERROR',
-      description: mmuSanitizeTelegramLog(err && err.message ? err.message : 'Gagal menghubungi Telegram API', token),
+      description: mmuSanitizeTelegramLog_(err && err.message ? err.message : 'Gagal menghubungi Telegram API', token),
       retryAfter: null,
       durationMs: Math.max(1, Date.now() - startMs)
     };
@@ -162,35 +162,35 @@ function mmuCallTelegramApi(method, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function generateTelegramPairingCode(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var actor = ctx.user;
-    var cache = mmuGetAuthCache(opts);
-    var props = mmuTgGetProps(opts);
-    var pepper = mmuGetOrCreateAuthPepper(props);
-    var nowMs = mmuNowMs(opts);
+    var cache = mmuGetAuthCache_(opts);
+    var props = mmuTgGetProps_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(props);
+    var nowMs = mmuNowMs_(opts);
 
     var cdKey = 'MMU_TG_PAIR_CD_' + actor.user_id;
     var lastReq = cache.get(cdKey);
     if (lastReq && (nowMs - Number(lastReq)) < MMU_CONFIG.TELEGRAM.PAIRING_COOLDOWN_SECONDS * 1000) {
-      throw mmuAuthError('RATE_LIMITED', 'Tunggu 60 detik sebelum membuat kode pairing baru.');
+      throw mmuAuthError_('RATE_LIMITED', 'Tunggu 60 detik sebelum membuat kode pairing baru.');
     }
 
     var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    var seedHex = mmuSha256Hex(mmuNewUuid() + ':' + nowMs + ':' + actor.user_id);
+    var seedHex = mmuSha256Hex_(mmuNewUuid_() + ':' + nowMs + ':' + actor.user_id);
     var plainCode = '';
     for (var i = 0; i < 8; i++) {
       var idx = parseInt(seedHex.slice(i * 2, i * 2 + 2), 16) % alphabet.length;
       plainCode += alphabet.charAt(idx);
     }
 
-    var codeHash = mmuSha256Hex(pepper + ':TGPAIR:' + plainCode);
+    var codeHash = mmuSha256Hex_(pepper + ':TGPAIR:' + plainCode);
     var expiresAtMs = nowMs + MMU_CONFIG.TELEGRAM.PAIRING_TTL_SECONDS * 1000;
-    var expiresAtIso = mmuFormatWibIso(new Date(expiresAtMs));
+    var expiresAtIso = mmuFormatWibIso_(new Date(expiresAtMs));
 
-    mmuRepoInsert('TELEGRAM_LINK_CODES', {
+    mmuRepoInsert_('TELEGRAM_LINK_CODES', {
       user_id: actor.user_id,
       code_hash: codeHash,
       expires_at: expiresAtIso,
@@ -231,19 +231,19 @@ function generateTelegramPairingCode(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function disconnectTelegram(sessionToken, targetUserId, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var targetId = targetUserId ? String(targetUserId).trim() : ctx.user.user_id;
     if (targetId !== ctx.user.user_id) {
-      mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+      mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
     }
 
-    var targetUser = mmuRepoGetById('USERS', targetId, opts);
-    if (!targetUser) throw mmuAuthError('NOT_FOUND', 'Pengguna tidak ditemukan.');
+    var targetUser = mmuRepoGetById_('USERS', targetId, opts);
+    if (!targetUser) throw mmuAuthError_('NOT_FOUND', 'Pengguna tidak ditemukan.');
 
-    mmuRepoUpdate('USERS', targetId, {
+    mmuRepoUpdate_('USERS', targetId, {
       telegram_chat_id: '',
       telegram_username: '',
       telegram_link_status: 'UNLINKED',
@@ -251,7 +251,7 @@ function disconnectTelegram(sessionToken, targetUserId, options) {
       updated_by: ctx.user.user_id
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'TELEGRAM_DISCONNECTED',
       entity_type: 'USER',
@@ -284,7 +284,7 @@ function disconnectTelegram(sessionToken, targetUserId, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuHandleIncomingTelegramMessage(message, options) {
+function mmuHandleIncomingTelegramMessage_(message, options) {
   var opts = options || {};
   if (!message || !message.chat || !message.chat.id) {
     return { action: 'IGNORED_NO_CHAT' };
@@ -293,15 +293,15 @@ function mmuHandleIncomingTelegramMessage(message, options) {
   var chatId = String(message.chat.id);
   var username = message.from && message.from.username ? String(message.from.username) : '';
   var text = String(message.text || '').trim();
-  var props = mmuTgGetProps(opts);
-  var pepper = mmuGetOrCreateAuthPepper(props);
-  var nowMs = mmuNowMs(opts);
-  var nowIso = mmuFormatWibIso(new Date(nowMs));
+  var props = mmuTgGetProps_(opts);
+  var pepper = mmuGetOrCreateAuthPepper_(props);
+  var nowMs = mmuNowMs_(opts);
+  var nowIso = mmuFormatWibIso_(new Date(nowMs));
 
   if (text.indexOf('/start') === 0) {
     var parts = text.split(/\s+/);
     if (parts.length < 2) {
-      mmuCallTelegramApi('sendMessage', {
+      mmuCallTelegramApi_('sendMessage', {
         chat_id: chatId,
         text: 'Halo! Untuk menghubungkan akun MMU Anda:\n1. Login ke aplikasi web MMU.\n2. Buka Profil/Pengaturan -> Hubungkan Telegram.\n3. Kirim perintah: /start KODE_ANDA'
       }, opts);
@@ -309,18 +309,18 @@ function mmuHandleIncomingTelegramMessage(message, options) {
     }
 
     var candidateCode = String(parts[1] || '').trim().toUpperCase();
-    var candidateHash = mmuSha256Hex(pepper + ':TGPAIR:' + candidateCode);
-    var codes = mmuRepoReadAll('TELEGRAM_LINK_CODES', opts);
+    var candidateHash = mmuSha256Hex_(pepper + ':TGPAIR:' + candidateCode);
+    var codes = mmuRepoReadAll_('TELEGRAM_LINK_CODES', opts);
     var matchedCode = null;
     for (var i = 0; i < codes.length; i++) {
-      if (mmuConstantTimeEqual(codes[i].code_hash, candidateHash)) {
+      if (mmuConstantTimeEqual_(codes[i].code_hash, candidateHash)) {
         matchedCode = codes[i];
         break;
       }
     }
 
     if (!matchedCode || matchedCode.status !== 'PENDING') {
-      mmuCallTelegramApi('sendMessage', {
+      mmuCallTelegramApi_('sendMessage', {
         chat_id: chatId,
         text: 'Kode pairing tidak valid atau sudah pernah digunakan. Buat kode baru di aplikasi MMU.'
       }, opts);
@@ -328,32 +328,32 @@ function mmuHandleIncomingTelegramMessage(message, options) {
     }
 
     if (String(matchedCode.expires_at) < nowIso) {
-      mmuRepoUpdate('TELEGRAM_LINK_CODES', matchedCode.link_id, {
+      mmuRepoUpdate_('TELEGRAM_LINK_CODES', matchedCode.link_id, {
         status: 'EXPIRED'
       }, opts);
-      mmuCallTelegramApi('sendMessage', {
+      mmuCallTelegramApi_('sendMessage', {
         chat_id: chatId,
         text: 'Kode pairing sudah kedaluwarsa. Silakan buat kode baru di aplikasi MMU.'
       }, opts);
       return { action: 'PAIRING_REJECTED_EXPIRED' };
     }
 
-    var user = mmuRepoGetById('USERS', matchedCode.user_id, opts);
-    if (!user || !mmuNormalizeBoolean(user.active)) {
-      mmuCallTelegramApi('sendMessage', {
+    var user = mmuRepoGetById_('USERS', matchedCode.user_id, opts);
+    if (!user || !mmuNormalizeBoolean_(user.active)) {
+      mmuCallTelegramApi_('sendMessage', {
         chat_id: chatId,
         text: 'Akun MMU Anda tidak aktif. Hubungi Manager/Admin.'
       }, opts);
       return { action: 'PAIRING_REJECTED_INACTIVE' };
     }
 
-    mmuRepoUpdate('TELEGRAM_LINK_CODES', matchedCode.link_id, {
+    mmuRepoUpdate_('TELEGRAM_LINK_CODES', matchedCode.link_id, {
       status: 'CONSUMED',
       consumed_at: nowIso,
       consumed_chat_id: chatId
     }, opts);
 
-    mmuRepoUpdate('USERS', user.user_id, {
+    mmuRepoUpdate_('USERS', user.user_id, {
       telegram_chat_id: chatId,
       telegram_username: username,
       telegram_link_status: 'LINKED',
@@ -361,7 +361,7 @@ function mmuHandleIncomingTelegramMessage(message, options) {
       updated_by: 'TELEGRAM_BOT'
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: user.user_id,
       action: 'TELEGRAM_PAIRED',
       entity_type: 'USER',
@@ -371,7 +371,7 @@ function mmuHandleIncomingTelegramMessage(message, options) {
       reason: 'Pairing Telegram via /start berhasil'
     }, opts);
 
-    mmuCallTelegramApi('sendMessage', {
+    mmuCallTelegramApi_('sendMessage', {
       chat_id: chatId,
       text: 'Akun MMU Anda (' + user.full_name + ' — ' + user.role + ') berhasil terhubung dengan Telegram.'
     }, opts);
@@ -379,19 +379,19 @@ function mmuHandleIncomingTelegramMessage(message, options) {
   }
 
   if (text === '/status') {
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var linkedUser = users.find(function (u) {
       return String(u.telegram_chat_id) === chatId && u.telegram_link_status === 'LINKED';
     });
     var statusText = linkedUser
       ? 'Terhubung dengan akun MMU: ' + linkedUser.full_name + ' (' + linkedUser.role + ').'
       : 'Telegram ini belum terhubung ke akun MMU.';
-    mmuCallTelegramApi('sendMessage', { chat_id: chatId, text: statusText }, opts);
+    mmuCallTelegramApi_('sendMessage', { chat_id: chatId, text: statusText }, opts);
     return { action: 'STATUS_SENT', linked: Boolean(linkedUser) };
   }
 
   if (text === '/help') {
-    mmuCallTelegramApi('sendMessage', {
+    mmuCallTelegramApi_('sendMessage', {
       chat_id: chatId,
       text: 'Perintah MMU Bot:\n/start KODE — Hubungkan akun MMU\n/status — Cek status koneksi\n/help — Bantuan\n\nCatatan: Pembaruan tugas dilakukan di aplikasi web MMU.'
     }, opts);
@@ -406,14 +406,14 @@ function mmuHandleIncomingTelegramMessage(message, options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function pollTelegramUpdates(options) {
-  var requestId = mmuNewUuid();
+function pollTelegramUpdates_(options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var result = mmuWithWriteLock(function () {
-      var props = mmuTgGetProps(opts);
+    var result = mmuWithWriteLock_(function () {
+      var props = mmuTgGetProps_(opts);
       var lastId = Number(props.getProperty(MMU_CONFIG.PROPERTY_KEYS.TELEGRAM_LAST_UPDATE_ID) || '0');
-      var apiRes = mmuCallTelegramApi('getUpdates', {
+      var apiRes = mmuCallTelegramApi_('getUpdates', {
         offset: lastId > 0 ? lastId + 1 : 0,
         limit: 50,
         timeout: 0
@@ -435,7 +435,7 @@ function pollTelegramUpdates(options) {
           return;
         }
         if (upd.message) {
-          mmuHandleIncomingTelegramMessage(upd.message, opts);
+          mmuHandleIncomingTelegramMessage_(upd.message, opts);
         }
         maxId = updId;
         processed++;
@@ -461,12 +461,12 @@ function pollTelegramUpdates(options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuGetTelegramBotToken: mmuGetTelegramBotToken,
-    mmuSanitizeTelegramLog: mmuSanitizeTelegramLog,
-    mmuGetTelegramTestConfig: mmuGetTelegramTestConfig,
-    mmuCallTelegramApi: mmuCallTelegramApi,
+    mmuGetTelegramBotToken: mmuGetTelegramBotToken_,
+    mmuSanitizeTelegramLog: mmuSanitizeTelegramLog_,
+    mmuGetTelegramTestConfig: mmuGetTelegramTestConfig_,
+    mmuCallTelegramApi: mmuCallTelegramApi_,
     generateTelegramPairingCode: generateTelegramPairingCode,
     disconnectTelegram: disconnectTelegram,
-    pollTelegramUpdates: pollTelegramUpdates
+    pollTelegramUpdates: pollTelegramUpdates_
   };
 }

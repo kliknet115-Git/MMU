@@ -8,17 +8,17 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgTgt = require('./Config.gs');
   var _dbTgt = require('./DatabaseService.gs');
   var _authzTgt = require('./AuthorizationService.gs');
-  var mmuNewUuid = _cfgTgt.mmuNewUuid;
-  var mmuNormalizeBoolean = _cfgTgt.mmuNormalizeBoolean;
-  var mmuRepoReadAll = _dbTgt.mmuRepoReadAll;
-  var mmuRepoGetById = _dbTgt.mmuRepoGetById;
-  var mmuRepoInsert = _dbTgt.mmuRepoInsert;
-  var mmuRepoUpdate = _dbTgt.mmuRepoUpdate;
+  var mmuNewUuid_ = _cfgTgt.mmuNewUuid;
+  var mmuNormalizeBoolean_ = _cfgTgt.mmuNormalizeBoolean;
+  var mmuRepoReadAll_ = _dbTgt.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbTgt.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbTgt.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbTgt.mmuRepoUpdate;
   var MMU_ROLES = _authzTgt.MMU_ROLES;
-  var mmuAuthError = _authzTgt.mmuAuthError;
-  var mmuRequireUser = _authzTgt.mmuRequireUser;
-  var mmuRequireRole = _authzTgt.mmuRequireRole;
-  var mmuRequireRecordScope = _authzTgt.mmuRequireRecordScope;
+  var mmuAuthError_ = _authzTgt.mmuAuthError;
+  var mmuRequireUser_ = _authzTgt.mmuRequireUser;
+  var mmuRequireRole_ = _authzTgt.mmuRequireRole;
+  var mmuRequireRecordScope_ = _authzTgt.mmuRequireRecordScope;
 }
 
 var MMU_TARGET_TYPES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'ANNUAL', 'IMPROVEMENT'];
@@ -34,7 +34,7 @@ var MMU_TARGET_STATUSES = ['DRAFT', 'ACTIVE', 'AT_RISK', 'ACHIEVED', 'MISSED', '
  * @param {number} actualValue
  * @return {number}
  */
-function mmuComputeTargetProgress(measurementType, baselineValue, targetValue, actualValue) {
+function mmuComputeTargetProgress_(measurementType, baselineValue, targetValue, actualValue) {
   var type = String(measurementType || 'NUMERIC').toUpperCase();
   var base = Number(baselineValue || 0);
   var target = Number(targetValue || 0);
@@ -77,17 +77,17 @@ function mmuComputeTargetProgress(measurementType, baselineValue, targetValue, a
  * @param {Object=} options
  * @return {Object}
  */
-function mmuRequireValidTargetOwner(ownerUserId, options) {
+function mmuRequireValidTargetOwner_(ownerUserId, options) {
   var ownerId = String(ownerUserId || '').trim();
   if (!ownerId) {
-    throw mmuAuthError('INVALID_INPUT', 'Owner target wajib diisi.');
+    throw mmuAuthError_('INVALID_INPUT', 'Owner target wajib diisi.');
   }
-  var owner = mmuRepoGetById('USERS', ownerId, options);
-  if (!owner || !mmuNormalizeBoolean(owner.active)) {
-    throw mmuAuthError('INVALID_OWNER', 'Owner target tidak ditemukan atau tidak aktif.');
+  var owner = mmuRepoGetById_('USERS', ownerId, options);
+  if (!owner || !mmuNormalizeBoolean_(owner.active)) {
+    throw mmuAuthError_('INVALID_OWNER', 'Owner target tidak ditemukan atau tidak aktif.');
   }
   if (owner.role !== MMU_ROLES.OFFICER && owner.role !== MMU_ROLES.MANAGER) {
-    throw mmuAuthError('INVALID_OWNER', 'Owner target harus memiliki role OFFICER atau MANAGER.');
+    throw mmuAuthError_('INVALID_OWNER', 'Owner target harus memiliki role OFFICER atau MANAGER.');
   }
   return owner;
 }
@@ -99,13 +99,13 @@ function mmuRequireValidTargetOwner(ownerUserId, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listTargets(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var actor = ctx.user;
-    var allTargets = mmuRepoReadAll('TARGETS', opts);
-    var users = mmuRepoReadAll('USERS', opts);
+    var allTargets = mmuRepoReadAll_('TARGETS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var userMap = {};
     users.forEach(function (u) { userMap[u.user_id] = u; });
 
@@ -116,7 +116,7 @@ function listTargets(sessionToken, options) {
       });
     } else if (actor.role === MMU_ROLES.TECHNICIAN) {
       var myTaskTargetIds = {};
-      mmuRepoReadAll('TASKS', opts).forEach(function (t) {
+      mmuRepoReadAll_('TASKS', opts).forEach(function (t) {
         if (t.primary_pic_user_id === actor.user_id && t.target_id) {
           myTaskTargetIds[t.target_id] = true;
         }
@@ -157,14 +157,14 @@ function listTargets(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createTarget(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
 
     if (!payload || typeof payload !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Payload target tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Payload target tidak valid.');
     }
 
     var title = String(payload.title || '').trim();
@@ -175,33 +175,33 @@ function createTarget(sessionToken, payload, options) {
     var periodEnd = String(payload.period_end || '').trim();
 
     if (!title) {
-      throw mmuAuthError('INVALID_INPUT', 'Judul target wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'Judul target wajib diisi.');
     }
     if (MMU_TARGET_TYPES.indexOf(targetType) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Tipe target tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Tipe target tidak valid.');
     }
     if (MMU_TARGET_MEASUREMENT_TYPES.indexOf(measurementType) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Metode pengukuran target harus NUMERIC, COMPLETION, atau PERCENTAGE.');
+      throw mmuAuthError_('INVALID_INPUT', 'Metode pengukuran target harus NUMERIC, COMPLETION, atau PERCENTAGE.');
     }
     if (MMU_TARGET_STATUSES.indexOf(status) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Status target tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Status target tidak valid.');
     }
     if (!periodStart || !periodEnd) {
-      throw mmuAuthError('INVALID_INPUT', 'Tanggal mulai dan batas periode target wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'Tanggal mulai dan batas periode target wajib diisi.');
     }
 
-    mmuRequireValidTargetOwner(payload.owner_user_id, opts);
+    mmuRequireValidTargetOwner_(payload.owner_user_id, opts);
 
     var baselineVal = Number(payload.baseline_value || 0);
     var targetVal = Number(payload.target_value !== undefined ? payload.target_value : 100);
     var actualVal = Number(payload.actual_value || 0);
     if (!isFinite(targetVal) || targetVal < 0) {
-      throw mmuAuthError('INVALID_INPUT', 'Nilai target harus berupa angka valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Nilai target harus berupa angka valid.');
     }
 
-    var progressPct = mmuComputeTargetProgress(measurementType, baselineVal, targetVal, actualVal);
+    var progressPct = mmuComputeTargetProgress_(measurementType, baselineVal, targetVal, actualVal);
 
-    var created = mmuRepoInsert('TARGETS', {
+    var created = mmuRepoInsert_('TARGETS', {
       title: title,
       description: String(payload.description || '').trim(),
       target_type: targetType,
@@ -220,7 +220,7 @@ function createTarget(sessionToken, payload, options) {
       updated_by: ctx.user.user_id
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'TARGET_CREATED',
       entity_type: 'TARGET',
@@ -255,19 +255,19 @@ function createTarget(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function updateTarget(sessionToken, targetId, patch, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var existing = mmuRepoGetById('TARGETS', targetId, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var existing = mmuRepoGetById_('TARGETS', targetId, opts);
     if (!existing) {
-      throw mmuAuthError('NOT_FOUND', 'Target tidak ditemukan.');
+      throw mmuAuthError_('NOT_FOUND', 'Target tidak ditemukan.');
     }
 
-    mmuRequireRecordScope(ctx.user, 'TARGET', existing, 'UPDATE', opts);
+    mmuRequireRecordScope_(ctx.user, 'TARGET', existing, 'UPDATE', opts);
 
     if (!patch || typeof patch !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Data pembaruan target tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Data pembaruan target tidak valid.');
     }
 
     var safePatch = { updated_by: ctx.user.user_id };
@@ -276,12 +276,12 @@ function updateTarget(sessionToken, targetId, patch, options) {
     var cancelled = patch.status !== undefined && String(patch.status).trim().toUpperCase() === 'CANCELLED';
 
     if ((ownerChanged || deadlineChanged || cancelled) && !String(patch.reason || '').trim()) {
-      throw mmuAuthError('REASON_REQUIRED', 'Perubahan owner, tenggat waktu, atau pembatalan target wajib menyertakan alasan.');
+      throw mmuAuthError_('REASON_REQUIRED', 'Perubahan owner, tenggat waktu, atau pembatalan target wajib menyertakan alasan.');
     }
 
     if (patch.title !== undefined) {
       var nextTitle = String(patch.title).trim();
-      if (!nextTitle) throw mmuAuthError('INVALID_INPUT', 'Judul target tidak boleh kosong.');
+      if (!nextTitle) throw mmuAuthError_('INVALID_INPUT', 'Judul target tidak boleh kosong.');
       safePatch.title = nextTitle;
     }
     if (patch.description !== undefined) safePatch.description = String(patch.description).trim();
@@ -290,22 +290,22 @@ function updateTarget(sessionToken, targetId, patch, options) {
     if (patch.period_end !== undefined) safePatch.period_end = String(patch.period_end).trim();
 
     if (patch.owner_user_id !== undefined) {
-      mmuRequireValidTargetOwner(patch.owner_user_id, opts);
+      mmuRequireValidTargetOwner_(patch.owner_user_id, opts);
       safePatch.owner_user_id = String(patch.owner_user_id).trim();
     }
     if (patch.target_type !== undefined) {
       var tt = String(patch.target_type).trim().toUpperCase();
-      if (MMU_TARGET_TYPES.indexOf(tt) === -1) throw mmuAuthError('INVALID_INPUT', 'Tipe target tidak valid.');
+      if (MMU_TARGET_TYPES.indexOf(tt) === -1) throw mmuAuthError_('INVALID_INPUT', 'Tipe target tidak valid.');
       safePatch.target_type = tt;
     }
     if (patch.measurement_type !== undefined) {
       var mt = String(patch.measurement_type).trim().toUpperCase();
-      if (MMU_TARGET_MEASUREMENT_TYPES.indexOf(mt) === -1) throw mmuAuthError('INVALID_INPUT', 'Metode pengukuran tidak valid.');
+      if (MMU_TARGET_MEASUREMENT_TYPES.indexOf(mt) === -1) throw mmuAuthError_('INVALID_INPUT', 'Metode pengukuran tidak valid.');
       safePatch.measurement_type = mt;
     }
     if (patch.status !== undefined) {
       var st = String(patch.status).trim().toUpperCase();
-      if (MMU_TARGET_STATUSES.indexOf(st) === -1) throw mmuAuthError('INVALID_INPUT', 'Status target tidak valid.');
+      if (MMU_TARGET_STATUSES.indexOf(st) === -1) throw mmuAuthError_('INVALID_INPUT', 'Status target tidak valid.');
       safePatch.status = st;
     }
 
@@ -317,14 +317,14 @@ function updateTarget(sessionToken, targetId, patch, options) {
     var baseVal = safePatch.baseline_value !== undefined ? safePatch.baseline_value : existing.baseline_value;
     var tgtVal = safePatch.target_value !== undefined ? safePatch.target_value : existing.target_value;
     var actVal = safePatch.actual_value !== undefined ? safePatch.actual_value : existing.actual_value;
-    safePatch.progress_percent = mmuComputeTargetProgress(mType, baseVal, tgtVal, actVal);
+    safePatch.progress_percent = mmuComputeTargetProgress_(mType, baseVal, tgtVal, actVal);
 
-    var updated = mmuRepoUpdate('TARGETS', targetId, safePatch, opts);
+    var updated = mmuRepoUpdate_('TARGETS', targetId, safePatch, opts);
     var auditAction = cancelled ? 'TARGET_CANCELLED'
       : ownerChanged ? 'TARGET_OWNER_CHANGED'
       : 'TARGET_UPDATED';
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: auditAction,
       entity_type: 'TARGET',
@@ -355,7 +355,7 @@ if (typeof module !== 'undefined' && module.exports) {
     MMU_TARGET_TYPES: MMU_TARGET_TYPES,
     MMU_TARGET_MEASUREMENT_TYPES: MMU_TARGET_MEASUREMENT_TYPES,
     MMU_TARGET_STATUSES: MMU_TARGET_STATUSES,
-    mmuComputeTargetProgress: mmuComputeTargetProgress,
+    mmuComputeTargetProgress: mmuComputeTargetProgress_,
     listTargets: listTargets,
     createTarget: createTarget,
     updateTarget: updateTarget

@@ -7,20 +7,20 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgTsk = require('./Config.gs');
   var _dbTsk = require('./DatabaseService.gs');
   var _authzTsk = require('./AuthorizationService.gs');
-  var mmuNewUuid = _cfgTsk.mmuNewUuid;
-  var mmuFormatWibIso = _cfgTsk.mmuFormatWibIso;
-  var mmuNormalizeBoolean = _cfgTsk.mmuNormalizeBoolean;
-  var mmuRepoReadAll = _dbTsk.mmuRepoReadAll;
-  var mmuRepoGetById = _dbTsk.mmuRepoGetById;
-  var mmuRepoInsert = _dbTsk.mmuRepoInsert;
-  var mmuRepoUpdate = _dbTsk.mmuRepoUpdate;
-  var mmuOpenSpreadsheet = _dbTsk.mmuOpenSpreadsheet;
+  var mmuNewUuid_ = _cfgTsk.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgTsk.mmuFormatWibIso;
+  var mmuNormalizeBoolean_ = _cfgTsk.mmuNormalizeBoolean;
+  var mmuRepoReadAll_ = _dbTsk.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbTsk.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbTsk.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbTsk.mmuRepoUpdate;
+  var mmuOpenSpreadsheet_ = _dbTsk.mmuOpenSpreadsheet;
   var MMU_ROLES = _authzTsk.MMU_ROLES;
-  var mmuAuthError = _authzTsk.mmuAuthError;
-  var mmuRequireUser = _authzTsk.mmuRequireUser;
-  var mmuRequireRole = _authzTsk.mmuRequireRole;
-  var mmuIsUserInOfficerScope = _authzTsk.mmuIsUserInOfficerScope;
-  var mmuRequireRecordScope = _authzTsk.mmuRequireRecordScope;
+  var mmuAuthError_ = _authzTsk.mmuAuthError;
+  var mmuRequireUser_ = _authzTsk.mmuRequireUser;
+  var mmuRequireRole_ = _authzTsk.mmuRequireRole;
+  var mmuIsUserInOfficerScope_ = _authzTsk.mmuIsUserInOfficerScope;
+  var mmuRequireRecordScope_ = _authzTsk.mmuRequireRecordScope;
 }
 
 var MMU_TASK_CATEGORIES = [
@@ -63,14 +63,14 @@ var MMU_ALLOWED_TASK_TRANSITIONS = {
  * @param {string=} nowIso
  * @return {boolean}
  */
-function mmuIsTaskOverdue(task, nowIso) {
+function mmuIsTaskOverdue_(task, nowIso) {
   if (!task || !task.due_at) {
     return false;
   }
   if (task.status === 'VERIFIED' || task.status === 'CANCELLED') {
     return false;
   }
-  var refIso = nowIso || mmuFormatWibIso();
+  var refIso = nowIso || mmuFormatWibIso_();
   return String(task.due_at) < String(refIso);
 }
 
@@ -81,11 +81,11 @@ function mmuIsTaskOverdue(task, nowIso) {
  * @param {string} nowIso
  * @return {Object}
  */
-function mmuDecorateTask(task, userMap, nowIso) {
+function mmuDecorateTask_(task, userMap, nowIso) {
   var pic = userMap[task.primary_pic_user_id];
   var officer = userMap[task.assigned_officer_user_id];
   return Object.assign({}, task, {
-    is_overdue: mmuIsTaskOverdue(task, nowIso),
+    is_overdue: mmuIsTaskOverdue_(task, nowIso),
     primary_pic_name: pic ? pic.full_name : task.primary_pic_user_id,
     assigned_officer_name: officer ? officer.full_name : task.assigned_officer_user_id
   });
@@ -99,13 +99,13 @@ function mmuDecorateTask(task, userMap, nowIso) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listTasks(sessionToken, filter, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var actor = ctx.user;
-    var allTasks = mmuRepoReadAll('TASKS', opts);
-    var users = mmuRepoReadAll('USERS', opts);
+    var allTasks = mmuRepoReadAll_('TASKS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var userMap = {};
     users.forEach(function (u) { userMap[u.user_id] = u; });
 
@@ -113,7 +113,7 @@ function listTasks(sessionToken, filter, options) {
       if (actor.role === MMU_ROLES.MANAGER) return true;
       if (actor.role === MMU_ROLES.OFFICER) {
         return t.assigned_officer_user_id === actor.user_id ||
-          mmuIsUserInOfficerScope(actor, t.primary_pic_user_id, opts);
+          mmuIsUserInOfficerScope_(actor, t.primary_pic_user_id, opts);
       }
       return t.primary_pic_user_id === actor.user_id;
     });
@@ -127,9 +127,9 @@ function listTasks(sessionToken, filter, options) {
       }
     }
 
-    var nowIso = mmuFormatWibIso();
+    var nowIso = mmuFormatWibIso_();
     var decorated = scoped.map(function (t) {
-      return mmuDecorateTask(t, userMap, nowIso);
+      return mmuDecorateTask_(t, userMap, nowIso);
     });
 
     return {
@@ -156,29 +156,29 @@ function listTasks(sessionToken, filter, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function getTaskDetail(sessionToken, taskId, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var task = mmuRepoGetById('TASKS', taskId, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var task = mmuRepoGetById_('TASKS', taskId, opts);
     if (!task) {
-      throw mmuAuthError('NOT_FOUND', 'Tugas tidak ditemukan.');
+      throw mmuAuthError_('NOT_FOUND', 'Tugas tidak ditemukan.');
     }
 
-    mmuRequireRecordScope(ctx.user, 'TASK', task, 'READ', opts);
+    mmuRequireRecordScope_(ctx.user, 'TASK', task, 'READ', opts);
 
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var userMap = {};
     users.forEach(function (u) { userMap[u.user_id] = u; });
 
-    var updates = mmuRepoReadAll('TASK_UPDATES', opts).filter(function (u) {
+    var updates = mmuRepoReadAll_('TASK_UPDATES', opts).filter(function (u) {
       return u.task_id === taskId;
     });
 
     var supporters = [];
-    var ss = mmuOpenSpreadsheet(opts);
+    var ss = mmuOpenSpreadsheet_(opts);
     if (ss.getSheetByName('TASK_SUPPORTERS')) {
-      supporters = mmuRepoReadAll('TASK_SUPPORTERS', opts)
+      supporters = mmuRepoReadAll_('TASK_SUPPORTERS', opts)
         .filter(function (s) { return s.task_id === taskId; })
         .map(function (s) {
           var u = userMap[s.user_id];
@@ -189,7 +189,7 @@ function getTaskDetail(sessionToken, taskId, options) {
     return {
       ok: true,
       data: {
-        task: mmuDecorateTask(task, userMap, mmuFormatWibIso()),
+        task: mmuDecorateTask_(task, userMap, mmuFormatWibIso_()),
         updates: updates,
         supporters: supporters
       },
@@ -214,14 +214,14 @@ function getTaskDetail(sessionToken, taskId, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createTask(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
     if (!payload || typeof payload !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Payload tugas tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Payload tugas tidak valid.');
     }
 
     var title = String(payload.title || '').trim();
@@ -230,25 +230,25 @@ function createTask(sessionToken, payload, options) {
     var picId = String(payload.primary_pic_user_id || '').trim();
     var dueAt = String(payload.due_at || '').trim();
 
-    if (!title) throw mmuAuthError('INVALID_INPUT', 'Judul tugas wajib diisi.');
+    if (!title) throw mmuAuthError_('INVALID_INPUT', 'Judul tugas wajib diisi.');
     if (MMU_TASK_CATEGORIES.indexOf(category) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Kategori tugas tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Kategori tugas tidak valid.');
     }
     if (MMU_TASK_PRIORITIES.indexOf(priority) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Prioritas harus LOW, NORMAL, HIGH, atau CRITICAL.');
+      throw mmuAuthError_('INVALID_INPUT', 'Prioritas harus LOW, NORMAL, HIGH, atau CRITICAL.');
     }
-    if (!picId) throw mmuAuthError('INVALID_INPUT', 'Setiap tugas wajib memiliki tepat satu PIC utama.');
-    if (!dueAt) throw mmuAuthError('INVALID_INPUT', 'Batas waktu (due_at) wajib diisi.');
+    if (!picId) throw mmuAuthError_('INVALID_INPUT', 'Setiap tugas wajib memiliki tepat satu PIC utama.');
+    if (!dueAt) throw mmuAuthError_('INVALID_INPUT', 'Batas waktu (due_at) wajib diisi.');
 
-    var picUser = mmuRepoGetById('USERS', picId, opts);
-    if (!picUser || !mmuNormalizeBoolean(picUser.active)) {
-      throw mmuAuthError('INVALID_PIC', 'PIC utama tidak ditemukan atau berstatus nonaktif.');
+    var picUser = mmuRepoGetById_('USERS', picId, opts);
+    if (!picUser || !mmuNormalizeBoolean_(picUser.active)) {
+      throw mmuAuthError_('INVALID_PIC', 'PIC utama tidak ditemukan atau berstatus nonaktif.');
     }
 
     var officerId = String(payload.assigned_officer_user_id || '').trim();
     if (ctx.user.role === MMU_ROLES.OFFICER) {
-      if (!mmuIsUserInOfficerScope(ctx.user, picId, opts)) {
-        throw mmuAuthError('FORBIDDEN', 'Officer hanya dapat menugaskan PIC di dalam lingkup timnya.');
+      if (!mmuIsUserInOfficerScope_(ctx.user, picId, opts)) {
+        throw mmuAuthError_('FORBIDDEN', 'Officer hanya dapat menugaskan PIC di dalam lingkup timnya.');
       }
       officerId = ctx.user.user_id;
     } else if (!officerId) {
@@ -257,13 +257,13 @@ function createTask(sessionToken, payload, options) {
 
     var targetId = String(payload.target_id || '').trim();
     if (targetId) {
-      var target = mmuRepoGetById('TARGETS', targetId, opts);
+      var target = mmuRepoGetById_('TARGETS', targetId, opts);
       if (!target) {
-        throw mmuAuthError('INVALID_TARGET', 'Target tertaut tidak ditemukan.');
+        throw mmuAuthError_('INVALID_TARGET', 'Target tertaut tidak ditemukan.');
       }
     }
 
-    var created = mmuRepoInsert('TASKS', {
+    var created = mmuRepoInsert_('TASKS', {
       title: title,
       description: String(payload.description || '').trim(),
       category: category,
@@ -273,21 +273,21 @@ function createTask(sessionToken, payload, options) {
       primary_pic_user_id: picId,
       assigned_officer_user_id: officerId,
       target_id: targetId,
-      start_at: String(payload.start_at || mmuFormatWibIso()).trim(),
+      start_at: String(payload.start_at || mmuFormatWibIso_()).trim(),
       due_at: dueAt,
       submitted_at: '',
       verified_at: '',
       verified_by: '',
       source_type: String(payload.source_type || 'MANUAL').trim(),
       source_reference_id: String(payload.source_reference_id || '').trim(),
-      checklist_required: mmuNormalizeBoolean(payload.checklist_required),
+      checklist_required: mmuNormalizeBoolean_(payload.checklist_required),
       safety_notes: String(payload.safety_notes || '').trim(),
       cancel_reason: '',
       created_by: ctx.user.user_id,
       updated_by: ctx.user.user_id
     }, opts);
 
-    mmuRepoInsert('TASK_UPDATES', {
+    mmuRepoInsert_('TASK_UPDATES', {
       task_id: created.task_id,
       user_id: ctx.user.user_id,
       update_type: 'CREATED',
@@ -297,7 +297,7 @@ function createTask(sessionToken, payload, options) {
       to_status: 'OPEN'
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'TASK_CREATED',
       entity_type: 'TASK',
@@ -309,16 +309,16 @@ function createTask(sessionToken, payload, options) {
 
     // Opsional supporters jika tabel TASK_SUPPORTERS sudah diinisialisasi
     if (Array.isArray(payload.supporter_user_ids) && payload.supporter_user_ids.length > 0) {
-      var ss = mmuOpenSpreadsheet(opts);
+      var ss = mmuOpenSpreadsheet_(opts);
       if (ss.getSheetByName('TASK_SUPPORTERS')) {
         var seen = {};
         payload.supporter_user_ids.forEach(function (supIdRaw) {
           var supId = String(supIdRaw || '').trim();
           if (!supId || supId === picId || seen[supId]) return;
-          var supUser = mmuRepoGetById('USERS', supId, opts);
-          if (!supUser || !mmuNormalizeBoolean(supUser.active)) return;
+          var supUser = mmuRepoGetById_('USERS', supId, opts);
+          if (!supUser || !mmuNormalizeBoolean_(supUser.active)) return;
           seen[supId] = true;
-          mmuRepoInsert('TASK_SUPPORTERS', {
+          mmuRepoInsert_('TASK_SUPPORTERS', {
             task_id: created.task_id,
             user_id: supId,
             role_on_task: 'SUPPORTER',
@@ -354,23 +354,23 @@ function createTask(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function updateTask(sessionToken, taskId, patch, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var existing = mmuRepoGetById('TASKS', taskId, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var existing = mmuRepoGetById_('TASKS', taskId, opts);
     if (!existing) {
-      throw mmuAuthError('NOT_FOUND', 'Tugas tidak ditemukan.');
+      throw mmuAuthError_('NOT_FOUND', 'Tugas tidak ditemukan.');
     }
 
-    mmuRequireRecordScope(ctx.user, 'TASK', existing, 'CHANGE_OWNER_DEADLINE', opts);
+    mmuRequireRecordScope_(ctx.user, 'TASK', existing, 'CHANGE_OWNER_DEADLINE', opts);
 
     if (!patch || typeof patch !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Patch pembaruan tugas tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Patch pembaruan tugas tidak valid.');
     }
 
     if (patch.status !== undefined) {
-      throw mmuAuthError('INVALID_INPUT', 'Gunakan transitionTaskStatus() untuk mengubah status tugas.');
+      throw mmuAuthError_('INVALID_INPUT', 'Gunakan transitionTaskStatus() untuk mengubah status tugas.');
     }
 
     var ownerChanged = patch.primary_pic_user_id !== undefined &&
@@ -382,13 +382,13 @@ function updateTask(sessionToken, taskId, patch, options) {
 
     var reason = String(patch.reason || '').trim();
     if ((ownerChanged || officerChanged || deadlineChanged) && !reason) {
-      throw mmuAuthError('REASON_REQUIRED', 'Perubahan PIC, Officer, atau tenggat waktu wajib menyertakan alasan.');
+      throw mmuAuthError_('REASON_REQUIRED', 'Perubahan PIC, Officer, atau tenggat waktu wajib menyertakan alasan.');
     }
 
     var safePatch = { updated_by: ctx.user.user_id };
     if (patch.title !== undefined) {
       var t = String(patch.title).trim();
-      if (!t) throw mmuAuthError('INVALID_INPUT', 'Judul tugas tidak boleh kosong.');
+      if (!t) throw mmuAuthError_('INVALID_INPUT', 'Judul tugas tidak boleh kosong.');
       safePatch.title = t;
     }
     if (patch.description !== undefined) safePatch.description = String(patch.description).trim();
@@ -398,39 +398,39 @@ function updateTask(sessionToken, taskId, patch, options) {
 
     if (patch.category !== undefined) {
       var cat = String(patch.category).trim();
-      if (MMU_TASK_CATEGORIES.indexOf(cat) === -1) throw mmuAuthError('INVALID_INPUT', 'Kategori tidak valid.');
+      if (MMU_TASK_CATEGORIES.indexOf(cat) === -1) throw mmuAuthError_('INVALID_INPUT', 'Kategori tidak valid.');
       safePatch.category = cat;
     }
     if (patch.priority !== undefined) {
       var prio = String(patch.priority).trim().toUpperCase();
-      if (MMU_TASK_PRIORITIES.indexOf(prio) === -1) throw mmuAuthError('INVALID_INPUT', 'Prioritas tidak valid.');
+      if (MMU_TASK_PRIORITIES.indexOf(prio) === -1) throw mmuAuthError_('INVALID_INPUT', 'Prioritas tidak valid.');
       safePatch.priority = prio;
     }
     if (patch.primary_pic_user_id !== undefined) {
       var nextPicId = String(patch.primary_pic_user_id).trim();
-      var nextPic = mmuRepoGetById('USERS', nextPicId, opts);
-      if (!nextPic || !mmuNormalizeBoolean(nextPic.active)) {
-        throw mmuAuthError('INVALID_PIC', 'PIC pengganti tidak ditemukan atau nonaktif.');
+      var nextPic = mmuRepoGetById_('USERS', nextPicId, opts);
+      if (!nextPic || !mmuNormalizeBoolean_(nextPic.active)) {
+        throw mmuAuthError_('INVALID_PIC', 'PIC pengganti tidak ditemukan atau nonaktif.');
       }
-      if (ctx.user.role === MMU_ROLES.OFFICER && !mmuIsUserInOfficerScope(ctx.user, nextPicId, opts)) {
-        throw mmuAuthError('FORBIDDEN', 'Officer tidak dapat memindahkan tugas ke luar lingkup timnya.');
+      if (ctx.user.role === MMU_ROLES.OFFICER && !mmuIsUserInOfficerScope_(ctx.user, nextPicId, opts)) {
+        throw mmuAuthError_('FORBIDDEN', 'Officer tidak dapat memindahkan tugas ke luar lingkup timnya.');
       }
       safePatch.primary_pic_user_id = nextPicId;
     }
     if (patch.assigned_officer_user_id !== undefined) {
       if (ctx.user.role !== MMU_ROLES.MANAGER) {
-        throw mmuAuthError('FORBIDDEN', 'Hanya Manager yang dapat mengalihkan Officer penanggung jawab.');
+        throw mmuAuthError_('FORBIDDEN', 'Hanya Manager yang dapat mengalihkan Officer penanggung jawab.');
       }
       safePatch.assigned_officer_user_id = String(patch.assigned_officer_user_id).trim();
     }
 
-    var updated = mmuRepoUpdate('TASKS', taskId, safePatch, opts);
+    var updated = mmuRepoUpdate_('TASKS', taskId, safePatch, opts);
     var auditAction = ownerChanged ? 'TASK_OWNER_CHANGED'
       : deadlineChanged ? 'TASK_DEADLINE_CHANGED'
       : (patch.priority !== undefined && patch.priority !== existing.priority) ? 'TASK_PRIORITY_CHANGED'
       : 'TASK_UPDATED';
 
-    mmuRepoInsert('TASK_UPDATES', {
+    mmuRepoInsert_('TASK_UPDATES', {
       task_id: taskId,
       user_id: ctx.user.user_id,
       update_type: auditAction,
@@ -440,7 +440,7 @@ function updateTask(sessionToken, taskId, patch, options) {
       to_status: existing.status
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: auditAction,
       entity_type: 'TASK',
@@ -476,27 +476,27 @@ function updateTask(sessionToken, taskId, patch, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   var extra = payload || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var existing = mmuRepoGetById('TASKS', taskId, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var existing = mmuRepoGetById_('TASKS', taskId, opts);
     if (!existing) {
-      throw mmuAuthError('NOT_FOUND', 'Tugas tidak ditemukan.');
+      throw mmuAuthError_('NOT_FOUND', 'Tugas tidak ditemukan.');
     }
 
     var toStatus = String(toStatusInput || '').trim().toUpperCase();
     if (toStatus === 'OVERDUE') {
-      throw mmuAuthError('INVALID_STATUS', 'OVERDUE adalah flag turunan, bukan status tugas yang disimpan.');
+      throw mmuAuthError_('INVALID_STATUS', 'OVERDUE adalah flag turunan, bukan status tugas yang disimpan.');
     }
     if (MMU_TASK_STATUSES.indexOf(toStatus) === -1) {
-      throw mmuAuthError('INVALID_STATUS', 'Status tujuan tidak dikenali: ' + toStatus);
+      throw mmuAuthError_('INVALID_STATUS', 'Status tujuan tidak dikenali: ' + toStatus);
     }
 
     var allowedNext = MMU_ALLOWED_TASK_TRANSITIONS[existing.status] || [];
     if (allowedNext.indexOf(toStatus) === -1) {
-      throw mmuAuthError(
+      throw mmuAuthError_(
         'INVALID_STATUS_TRANSITION',
         'Transisi dari ' + existing.status + ' ke ' + toStatus + ' tidak diizinkan oleh aturan PRD.'
       );
@@ -509,34 +509,34 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
     } else if (toStatus === 'CANCELLED') {
       actionType = 'CANCEL';
     }
-    mmuRequireRecordScope(ctx.user, 'TASK', existing, actionType, opts);
+    mmuRequireRecordScope_(ctx.user, 'TASK', existing, actionType, opts);
 
     var reason = String(extra.reason || extra.note || '').trim();
     if ((toStatus === 'REWORK' || toStatus === 'CANCELLED') && !reason) {
-      throw mmuAuthError('REASON_REQUIRED', 'Status ' + toStatus + ' wajib menyertakan alasan yang jelas.');
+      throw mmuAuthError_('REASON_REQUIRED', 'Status ' + toStatus + ' wajib menyertakan alasan yang jelas.');
     }
 
     // Stage 5: Wajibkan respons checklist jika checklist_required === true saat SUBMITTED
-    if (toStatus === 'SUBMITTED' && mmuNormalizeBoolean(existing.checklist_required)) {
-      var ssChk = mmuOpenSpreadsheet(opts);
+    if (toStatus === 'SUBMITTED' && mmuNormalizeBoolean_(existing.checklist_required)) {
+      var ssChk = mmuOpenSpreadsheet_(opts);
       if (ssChk.getSheetByName('TASK_CHECKLIST_RESPONSES')) {
-        var responses = mmuRepoReadAll('TASK_CHECKLIST_RESPONSES', opts).filter(function (r) {
+        var responses = mmuRepoReadAll_('TASK_CHECKLIST_RESPONSES', opts).filter(function (r) {
           return r.task_id === taskId && String(r.response_value || '').trim() !== '';
         });
         if (responses.length === 0) {
-          throw mmuAuthError('CHECKLIST_REQUIRED', 'Tugas ini mewajibkan pengisian checklist sebelum dikirim untuk verifikasi.');
+          throw mmuAuthError_('CHECKLIST_REQUIRED', 'Tugas ini mewajibkan pengisian checklist sebelum dikirim untuk verifikasi.');
         }
         if (ssChk.getSheetByName('CHECKLIST_ITEMS') && extra.checklist_template_id) {
-          var reqItems = mmuRepoReadAll('CHECKLIST_ITEMS', opts).filter(function (it) {
+          var reqItems = mmuRepoReadAll_('CHECKLIST_ITEMS', opts).filter(function (it) {
             return it.checklist_template_id === extra.checklist_template_id &&
-              mmuNormalizeBoolean(it.active) &&
-              mmuNormalizeBoolean(it.required);
+              mmuNormalizeBoolean_(it.active) &&
+              mmuNormalizeBoolean_(it.required);
           });
           var answeredIds = {};
           responses.forEach(function (r) { answeredIds[r.checklist_item_id] = true; });
           for (var ci = 0; ci < reqItems.length; ci++) {
             if (!answeredIds[reqItems[ci].checklist_item_id]) {
-              throw mmuAuthError(
+              throw mmuAuthError_(
                 'CHECKLIST_REQUIRED',
                 'Item checklist wajib belum diisi: ' + reqItems[ci].item_text
               );
@@ -546,7 +546,7 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
       }
     }
 
-    var nowIso = mmuFormatWibIso();
+    var nowIso = mmuFormatWibIso_();
     var patch = {
       status: toStatus,
       updated_by: ctx.user.user_id
@@ -560,9 +560,9 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
       patch.cancel_reason = reason;
     }
 
-    var updated = mmuRepoUpdate('TASKS', taskId, patch, opts);
+    var updated = mmuRepoUpdate_('TASKS', taskId, patch, opts);
 
-    mmuRepoInsert('TASK_UPDATES', {
+    mmuRepoInsert_('TASK_UPDATES', {
       task_id: taskId,
       user_id: ctx.user.user_id,
       update_type: 'STATUS_CHANGE',
@@ -577,7 +577,7 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
       : toStatus === 'CANCELLED' ? 'TASK_CANCELLED'
       : 'TASK_STATUS_CHANGED';
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: auditAction,
       entity_type: 'TASK',
@@ -613,42 +613,42 @@ function transitionTaskStatus(sessionToken, taskId, toStatusInput, payload, opti
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function addTaskSupporter(sessionToken, taskId, supporterUserId, roleOnTask, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var task = mmuRepoGetById('TASKS', taskId, opts);
-    if (!task) throw mmuAuthError('NOT_FOUND', 'Tugas tidak ditemukan.');
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var task = mmuRepoGetById_('TASKS', taskId, opts);
+    if (!task) throw mmuAuthError_('NOT_FOUND', 'Tugas tidak ditemukan.');
 
-    mmuRequireRecordScope(ctx.user, 'TASK', task, 'CHANGE_OWNER_DEADLINE', opts);
+    mmuRequireRecordScope_(ctx.user, 'TASK', task, 'CHANGE_OWNER_DEADLINE', opts);
 
     var supId = String(supporterUserId || '').trim();
-    if (!supId) throw mmuAuthError('INVALID_INPUT', 'ID pendukung wajib diisi.');
+    if (!supId) throw mmuAuthError_('INVALID_INPUT', 'ID pendukung wajib diisi.');
     if (supId === task.primary_pic_user_id) {
-      throw mmuAuthError('INVALID_INPUT', 'PIC utama tidak perlu ditambahkan sebagai pendukung.');
+      throw mmuAuthError_('INVALID_INPUT', 'PIC utama tidak perlu ditambahkan sebagai pendukung.');
     }
 
-    var supUser = mmuRepoGetById('USERS', supId, opts);
-    if (!supUser || !mmuNormalizeBoolean(supUser.active)) {
-      throw mmuAuthError('INVALID_INPUT', 'Pengguna pendukung tidak ditemukan atau nonaktif.');
+    var supUser = mmuRepoGetById_('USERS', supId, opts);
+    if (!supUser || !mmuNormalizeBoolean_(supUser.active)) {
+      throw mmuAuthError_('INVALID_INPUT', 'Pengguna pendukung tidak ditemukan atau nonaktif.');
     }
 
-    var existingSupporters = mmuRepoReadAll('TASK_SUPPORTERS', opts);
+    var existingSupporters = mmuRepoReadAll_('TASK_SUPPORTERS', opts);
     var alreadyExists = existingSupporters.some(function (s) {
       return s.task_id === taskId && s.user_id === supId;
     });
     if (alreadyExists) {
-      throw mmuAuthError('DUPLICATE_SUPPORTER', 'Pengguna tersebut sudah menjadi pendukung tugas ini.');
+      throw mmuAuthError_('DUPLICATE_SUPPORTER', 'Pengguna tersebut sudah menjadi pendukung tugas ini.');
     }
 
-    var created = mmuRepoInsert('TASK_SUPPORTERS', {
+    var created = mmuRepoInsert_('TASK_SUPPORTERS', {
       task_id: taskId,
       user_id: supId,
       role_on_task: String(roleOnTask || 'SUPPORTER').trim(),
       created_by: ctx.user.user_id
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'TASK_SUPPORTER_ADDED',
       entity_type: 'TASK',
@@ -680,7 +680,7 @@ if (typeof module !== 'undefined' && module.exports) {
     MMU_TASK_PRIORITIES: MMU_TASK_PRIORITIES,
     MMU_TASK_STATUSES: MMU_TASK_STATUSES,
     MMU_ALLOWED_TASK_TRANSITIONS: MMU_ALLOWED_TASK_TRANSITIONS,
-    mmuIsTaskOverdue: mmuIsTaskOverdue,
+    mmuIsTaskOverdue: mmuIsTaskOverdue_,
     listTasks: listTasks,
     getTaskDetail: getTaskDetail,
     createTask: createTask,

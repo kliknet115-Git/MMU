@@ -6,11 +6,11 @@
 if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgAuthz = require('./Config.gs');
   var _dbAuthz = require('./DatabaseService.gs');
-  var mmuSha256Hex = _cfgAuthz.mmuSha256Hex;
-  var mmuGetOrCreateAuthPepper = _cfgAuthz.mmuGetOrCreateAuthPepper;
-  var mmuNormalizeBoolean = _cfgAuthz.mmuNormalizeBoolean;
-  var mmuRepoGetById = _dbAuthz.mmuRepoGetById;
-  var mmuRepoReadAll = _dbAuthz.mmuRepoReadAll;
+  var mmuSha256Hex_ = _cfgAuthz.mmuSha256Hex;
+  var mmuGetOrCreateAuthPepper_ = _cfgAuthz.mmuGetOrCreateAuthPepper;
+  var mmuNormalizeBoolean_ = _cfgAuthz.mmuNormalizeBoolean;
+  var mmuRepoGetById_ = _dbAuthz.mmuRepoGetById;
+  var mmuRepoReadAll_ = _dbAuthz.mmuRepoReadAll;
 }
 
 var MMU_ROLES = {
@@ -24,7 +24,7 @@ var MMU_ROLES = {
  * @param {string} code
  * @param {string} message
  */
-function mmuAuthError(code, message) {
+function mmuAuthError_(code, message) {
   var err = new Error(message);
   err.code = code;
   err.isMmuAuthError = true;
@@ -36,7 +36,7 @@ function mmuAuthError(code, message) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuGetAuthCache(options) {
+function mmuGetAuthCache_(options) {
   var opts = options || {};
   if (opts.cache) {
     return opts.cache;
@@ -44,7 +44,7 @@ function mmuGetAuthCache(options) {
   if (typeof CacheService !== 'undefined') {
     return CacheService.getScriptCache();
   }
-  throw mmuAuthError('CACHE_UNAVAILABLE', 'CacheService tidak tersedia untuk manajemen sesi.');
+  throw mmuAuthError_('CACHE_UNAVAILABLE', 'CacheService tidak tersedia untuk manajemen sesi.');
 }
 
 /**
@@ -52,7 +52,7 @@ function mmuGetAuthCache(options) {
  * @param {Object=} options
  * @return {number}
  */
-function mmuNowMs(options) {
+function mmuNowMs_(options) {
   if (options && typeof options.nowMs === 'number') {
     return options.nowMs;
   }
@@ -64,7 +64,7 @@ function mmuNowMs(options) {
  * @param {Object} userRecord
  * @return {Object}
  */
-function mmuSanitizeUserForClient(userRecord) {
+function mmuSanitizeUserForClient_(userRecord) {
   return {
     user_id: userRecord.user_id,
     full_name: userRecord.full_name,
@@ -74,8 +74,8 @@ function mmuSanitizeUserForClient(userRecord) {
     team_id: userRecord.team_id,
     supervisor_user_id: userRecord.supervisor_user_id,
     telegram_link_status: userRecord.telegram_link_status || 'UNLINKED',
-    active: mmuNormalizeBoolean(userRecord.active),
-    notification_enabled: mmuNormalizeBoolean(userRecord.notification_enabled)
+    active: mmuNormalizeBoolean_(userRecord.active),
+    notification_enabled: mmuNormalizeBoolean_(userRecord.notification_enabled)
   };
 }
 
@@ -86,7 +86,7 @@ function mmuSanitizeUserForClient(userRecord) {
  * @param {Object=} options
  * @return {{ user: Object, session: Object }}
  */
-function mmuRequireUser(sessionTokenOrContext, options) {
+function mmuRequireUser_(sessionTokenOrContext, options) {
   var token = '';
   if (typeof sessionTokenOrContext === 'string') {
     token = sessionTokenOrContext.trim();
@@ -95,43 +95,43 @@ function mmuRequireUser(sessionTokenOrContext, options) {
   }
 
   if (!token || token.length < 16) {
-    throw mmuAuthError('UNAUTHORIZED', 'Sesi tidak valid atau belum login.');
+    throw mmuAuthError_('UNAUTHORIZED', 'Sesi tidak valid atau belum login.');
   }
 
   var opts = options || {};
-  var cache = mmuGetAuthCache(opts);
-  var pepper = mmuGetOrCreateAuthPepper(opts.properties);
-  var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + token);
+  var cache = mmuGetAuthCache_(opts);
+  var pepper = mmuGetOrCreateAuthPepper_(opts.properties);
+  var sessionKey = 'MMU_SESS_' + mmuSha256Hex_(pepper + ':' + token);
   var rawSession = cache.get(sessionKey);
 
   if (!rawSession) {
-    throw mmuAuthError('SESSION_EXPIRED', 'Sesi telah berakhir atau sudah logout. Silakan login ulang.');
+    throw mmuAuthError_('SESSION_EXPIRED', 'Sesi telah berakhir atau sudah logout. Silakan login ulang.');
   }
 
   var session;
   try {
     session = JSON.parse(rawSession);
   } catch (parseErr) {
-    throw mmuAuthError('UNAUTHORIZED', 'Data sesi tidak valid.');
+    throw mmuAuthError_('UNAUTHORIZED', 'Data sesi tidak valid.');
   }
 
-  var nowMs = mmuNowMs(opts);
+  var nowMs = mmuNowMs_(opts);
   if (!session || !session.userId || !session.expiresAtMs || nowMs > session.expiresAtMs) {
     cache.remove(sessionKey);
-    throw mmuAuthError('SESSION_EXPIRED', 'Masa berlaku sesi telah habis. Silakan login ulang.');
+    throw mmuAuthError_('SESSION_EXPIRED', 'Masa berlaku sesi telah habis. Silakan login ulang.');
   }
 
-  var user = mmuRepoGetById('USERS', session.userId, opts);
+  var user = mmuRepoGetById_('USERS', session.userId, opts);
   if (!user) {
-    throw mmuAuthError('UNAUTHORIZED', 'Akun pengguna tidak ditemukan di direktori.');
+    throw mmuAuthError_('UNAUTHORIZED', 'Akun pengguna tidak ditemukan di direktori.');
   }
 
-  if (!mmuNormalizeBoolean(user.active)) {
-    throw mmuAuthError('USER_INACTIVE', 'Akun pengguna berstatus nonaktif. Hubungi Manager/Admin.');
+  if (!mmuNormalizeBoolean_(user.active)) {
+    throw mmuAuthError_('USER_INACTIVE', 'Akun pengguna berstatus nonaktif. Hubungi Manager/Admin.');
   }
 
   if (!MMU_ROLES[user.role]) {
-    throw mmuAuthError('INVALID_ROLE', 'Role pengguna pada direktori server tidak dikenali.');
+    throw mmuAuthError_('INVALID_ROLE', 'Role pengguna pada direktori server tidak dikenali.');
   }
 
   return { user: user, session: session, sessionKey: sessionKey };
@@ -142,13 +142,13 @@ function mmuRequireUser(sessionTokenOrContext, options) {
  * @param {Object} user
  * @param {Array<string>} allowedRoles
  */
-function mmuRequireRole(user, allowedRoles) {
+function mmuRequireRole_(user, allowedRoles) {
   if (!user || !user.role) {
-    throw mmuAuthError('UNAUTHORIZED', 'Identitas pengguna tidak valid.');
+    throw mmuAuthError_('UNAUTHORIZED', 'Identitas pengguna tidak valid.');
   }
   var list = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
   if (list.indexOf(user.role) === -1) {
-    throw mmuAuthError(
+    throw mmuAuthError_(
       'FORBIDDEN',
       'Akses ditolak: role ' + user.role + ' tidak berwenang untuk operasi ini.'
     );
@@ -162,14 +162,14 @@ function mmuRequireRole(user, allowedRoles) {
  * @param {Object=} options
  * @return {boolean}
  */
-function mmuIsUserInOfficerScope(officerUser, targetUserId, options) {
+function mmuIsUserInOfficerScope_(officerUser, targetUserId, options) {
   if (!officerUser || !targetUserId) {
     return false;
   }
   if (targetUserId === officerUser.user_id) {
     return true;
   }
-  var targetUser = mmuRepoGetById('USERS', targetUserId, options);
+  var targetUser = mmuRepoGetById_('USERS', targetUserId, options);
   if (!targetUser) {
     return false;
   }
@@ -190,9 +190,9 @@ function mmuIsUserInOfficerScope(officerUser, targetUserId, options) {
  * @param {string} action ('READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'CHANGE_ROLE' | 'VERIFY' | 'SUBMIT' | 'CHANGE_OWNER_DEADLINE')
  * @param {Object=} options
  */
-function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
-  if (!actorUser || !mmuNormalizeBoolean(actorUser.active)) {
-    throw mmuAuthError('UNAUTHORIZED', 'Pengguna tidak aktif atau tidak terautentikasi.');
+function mmuRequireRecordScope_(actorUser, entityType, record, action, options) {
+  if (!actorUser || !mmuNormalizeBoolean_(actorUser.active)) {
+    throw mmuAuthError_('UNAUTHORIZED', 'Pengguna tidak aktif atau tidak terautentikasi.');
   }
 
   var role = actorUser.role;
@@ -201,7 +201,7 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
 
   if (entity === 'SETTINGS' || entity === 'AUDIT_LOG') {
     if (role !== MMU_ROLES.MANAGER) {
-      throw mmuAuthError('FORBIDDEN', 'Hanya Manager yang berhak mengakses pengaturan atau audit global.');
+      throw mmuAuthError_('FORBIDDEN', 'Hanya Manager yang berhak mengakses pengaturan atau audit global.');
     }
     return true;
   }
@@ -209,7 +209,7 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
   if (entity === 'USER') {
     if (act === 'CREATE' || act === 'UPDATE' || act === 'DEACTIVATE' || act === 'CHANGE_ROLE') {
       if (role !== MMU_ROLES.MANAGER) {
-        throw mmuAuthError('FORBIDDEN', 'Hanya Manager/Admin yang berhak mengelola akun atau role pengguna.');
+        throw mmuAuthError_('FORBIDDEN', 'Hanya Manager/Admin yang berhak mengelola akun atau role pengguna.');
       }
       return true;
     }
@@ -219,19 +219,19 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
         return true;
       }
       if (!record) {
-        throw mmuAuthError('FORBIDDEN', 'Record pengguna tidak valid untuk diperiksa scope.');
+        throw mmuAuthError_('FORBIDDEN', 'Record pengguna tidak valid untuk diperiksa scope.');
       }
       if (role === MMU_ROLES.OFFICER) {
-        if (mmuIsUserInOfficerScope(actorUser, record.user_id, options)) {
+        if (mmuIsUserInOfficerScope_(actorUser, record.user_id, options)) {
           return true;
         }
-        throw mmuAuthError('FORBIDDEN', 'Officer hanya dapat melihat pengguna dalam lingkup timnya.');
+        throw mmuAuthError_('FORBIDDEN', 'Officer hanya dapat melihat pengguna dalam lingkup timnya.');
       }
       if (role === MMU_ROLES.TECHNICIAN) {
         if (record.user_id === actorUser.user_id) {
           return true;
         }
-        throw mmuAuthError('FORBIDDEN', 'Teknisi hanya dapat melihat data profil miliknya sendiri.');
+        throw mmuAuthError_('FORBIDDEN', 'Teknisi hanya dapat melihat data profil miliknya sendiri.');
       }
     }
   }
@@ -239,7 +239,7 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
   if (entity === 'TARGET') {
     if (act === 'CREATE' || act === 'UPDATE' || act === 'ASSIGN_OWNER' || act === 'CANCEL') {
       if (role !== MMU_ROLES.MANAGER) {
-        throw mmuAuthError('FORBIDDEN', 'Hanya Manager yang berhak membuat atau mengubah target departemen.');
+        throw mmuAuthError_('FORBIDDEN', 'Hanya Manager yang berhak membuat atau mengubah target departemen.');
       }
       return true;
     }
@@ -251,14 +251,14 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
         return true;
       }
       if (role === MMU_ROLES.TECHNICIAN && record) {
-        var myTasks = mmuRepoReadAll('TASKS', options).filter(function (t) {
+        var myTasks = mmuRepoReadAll_('TASKS', options).filter(function (t) {
           return t.primary_pic_user_id === actorUser.user_id && t.target_id === record.target_id;
         });
         if (myTasks.length > 0) {
           return true;
         }
       }
-      throw mmuAuthError('FORBIDDEN', 'Anda tidak memiliki izin membaca target ini.');
+      throw mmuAuthError_('FORBIDDEN', 'Anda tidak memiliki izin membaca target ini.');
     }
   }
 
@@ -271,47 +271,47 @@ function mmuRequireRecordScope(actorUser, entityType, record, action, options) {
       if (role === MMU_ROLES.OFFICER) {
         return true;
       }
-      throw mmuAuthError('FORBIDDEN', 'Teknisi tidak dapat membuat task tim secara langsung.');
+      throw mmuAuthError_('FORBIDDEN', 'Teknisi tidak dapat membuat task tim secara langsung.');
     }
 
     if (!record) {
-      throw mmuAuthError('FORBIDDEN', 'Record task tidak tersedia untuk pemeriksaan otorisasi.');
+      throw mmuAuthError_('FORBIDDEN', 'Record task tidak tersedia untuk pemeriksaan otorisasi.');
     }
 
     var officerOwnsTask = record.assigned_officer_user_id === actorUser.user_id ||
-      mmuIsUserInOfficerScope(actorUser, record.primary_pic_user_id, options);
+      mmuIsUserInOfficerScope_(actorUser, record.primary_pic_user_id, options);
 
     if (role === MMU_ROLES.OFFICER) {
       if (!officerOwnsTask) {
-        throw mmuAuthError('FORBIDDEN', 'Officer hanya berwenang atas task dalam lingkup timnya.');
+        throw mmuAuthError_('FORBIDDEN', 'Officer hanya berwenang atas task dalam lingkup timnya.');
       }
       return true;
     }
 
     if (role === MMU_ROLES.TECHNICIAN) {
       if (act === 'VERIFY' || act === 'CREATE' || act === 'ASSIGN_PIC' || act === 'CHANGE_OWNER_DEADLINE' || act === 'CANCEL') {
-        throw mmuAuthError('FORBIDDEN', 'Teknisi tidak berwenang memverifikasi, membuat, atau mengubah owner/deadline task.');
+        throw mmuAuthError_('FORBIDDEN', 'Teknisi tidak berwenang memverifikasi, membuat, atau mengubah owner/deadline task.');
       }
       if (record.primary_pic_user_id !== actorUser.user_id) {
-        throw mmuAuthError('FORBIDDEN', 'Teknisi hanya dapat mengakses atau memperbarui task yang ditugaskan kepadanya.');
+        throw mmuAuthError_('FORBIDDEN', 'Teknisi hanya dapat mengakses atau memperbarui task yang ditugaskan kepadanya.');
       }
       return true;
     }
   }
 
-  throw mmuAuthError('FORBIDDEN', 'Operasi tidak diizinkan untuk role dan entitas ini.');
+  throw mmuAuthError_('FORBIDDEN', 'Operasi tidak diizinkan untuk role dan entitas ini.');
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MMU_ROLES: MMU_ROLES,
-    mmuAuthError: mmuAuthError,
-    mmuGetAuthCache: mmuGetAuthCache,
-    mmuNowMs: mmuNowMs,
-    mmuSanitizeUserForClient: mmuSanitizeUserForClient,
-    mmuRequireUser: mmuRequireUser,
-    mmuRequireRole: mmuRequireRole,
-    mmuIsUserInOfficerScope: mmuIsUserInOfficerScope,
-    mmuRequireRecordScope: mmuRequireRecordScope
+    mmuAuthError: mmuAuthError_,
+    mmuGetAuthCache: mmuGetAuthCache_,
+    mmuNowMs: mmuNowMs_,
+    mmuSanitizeUserForClient: mmuSanitizeUserForClient_,
+    mmuRequireUser: mmuRequireUser_,
+    mmuRequireRole: mmuRequireRole_,
+    mmuIsUserInOfficerScope: mmuIsUserInOfficerScope_,
+    mmuRequireRecordScope: mmuRequireRecordScope_
   };
 }

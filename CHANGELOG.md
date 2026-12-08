@@ -4,6 +4,12 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 8 — QA, Staging, Pilot, & Release Readiness (2026-12-08)
+- **Perbaikan Keamanan P0 (DEF-001):** Mengisolasi seluruh fungsi internal, pembaca secret (`mmuGetTelegramBotToken_`, `mmuGetOrCreateAuthPepper_`), repository DB, migrasi, seed, trigger, dan `DatabaseTests.gs` dengan akhiran `_` serta guard `mmuAssertIdeOwner_()` agar tidak dapat dipanggil oleh browser via `google.script.run`.
+- Memperbarui `TriggerService.gs` untuk otomatis membersihkan trigger lama tanpa akhiran `_` saat `setupStage6Triggers_()` dijalankan.
+- Menambahkan `docs/qa-defect-register.md`, `docs/staging-release-runbook.md` (prosedur staging, backup/restore, rollback, panduan pengguna pilot, dan lembar pengukuran pilot 30 hari), dan `prompts/08_QA_DEPLOYMENT.md`.
+- Menambahkan suite regresi & audit keamanan `tests/stage8-qa.test.mjs`.
+
 ### Stage 7 — Weekly & Monthly Performance Review (2026-12-08)
 - Memperbarui `src/Config.gs` (`CURRENT_STAGE: 7`, `SCHEMA_VERSION: '1.4.0'`) dan menambahkan `initStage7Database()` pada `src/DatabaseTests.gs` untuk tabel `PERFORMANCE_REVIEWS` dan `COACHING_NOTES`.
 - Menambahkan `src/PerformanceService.gs` untuk ringkasan mingguan (`getWeeklyReviewSummary`), scorecard bulanan dengan bobot PRD 5.9 (30/20/20/20/10) dan transparansi angka sumber, pengecualian tugas `CANCELLED`, penandaan hambatan terdokumentasi, klarifikasi karyawan, finalisasi review, dan catatan coaching.

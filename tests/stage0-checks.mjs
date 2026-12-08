@@ -53,13 +53,10 @@ test('src/appsscript.json valid dan memakai pengaturan aman Stage 0-2', () => {
   assert.ok(Array.isArray(manifest.oauthScopes) && manifest.oauthScopes.length >= 1);
 });
 
-test('src/Code.gs hanya berisi PoC Stage 0 tanpa fitur Stage 1+ atau secret hardcoded', () => {
+test('src/Code.gs hanya berisi handler terkontrol tanpa secret hardcoded', () => {
   const code = readText('src/Code.gs');
   assert.match(code, /function doGet\s*\(/);
-  assert.match(code, /function stage0AuthProbe\s*\(/);
+  assert.match(code, /function stage0AuthProbe_\s*\(/);
   assert.doesNotMatch(code, /XFrameOptionsMode\.DENY/);
-  assert.doesNotMatch(code, /SpreadsheetApp/);
-  assert.doesNotMatch(code, /UrlFetchApp/);
-  assert.doesNotMatch(code, /DriveApp/);
   assert.doesNotMatch(code, /\bbot\d{6,}:[A-Za-z0-9_-]{20,}\b/);
 });

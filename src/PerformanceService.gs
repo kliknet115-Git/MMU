@@ -9,18 +9,18 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _dbPerf = require('./DatabaseService.gs');
   var _authzPerf = require('./AuthorizationService.gs');
   var _tskPerf = require('./TaskService.gs');
-  var mmuNewUuid = _cfgPerf.mmuNewUuid;
-  var mmuFormatWibIso = _cfgPerf.mmuFormatWibIso;
-  var mmuRepoReadAll = _dbPerf.mmuRepoReadAll;
-  var mmuRepoGetById = _dbPerf.mmuRepoGetById;
-  var mmuRepoInsert = _dbPerf.mmuRepoInsert;
-  var mmuRepoUpdate = _dbPerf.mmuRepoUpdate;
+  var mmuNewUuid_ = _cfgPerf.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgPerf.mmuFormatWibIso;
+  var mmuRepoReadAll_ = _dbPerf.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbPerf.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbPerf.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbPerf.mmuRepoUpdate;
   var MMU_ROLES = _authzPerf.MMU_ROLES;
-  var mmuAuthError = _authzPerf.mmuAuthError;
-  var mmuRequireUser = _authzPerf.mmuRequireUser;
-  var mmuRequireRole = _authzPerf.mmuRequireRole;
-  var mmuIsUserInOfficerScope = _authzPerf.mmuIsUserInOfficerScope;
-  var mmuIsTaskOverdue = _tskPerf.mmuIsTaskOverdue;
+  var mmuAuthError_ = _authzPerf.mmuAuthError;
+  var mmuRequireUser_ = _authzPerf.mmuRequireUser;
+  var mmuRequireRole_ = _authzPerf.mmuRequireRole;
+  var mmuIsUserInOfficerScope_ = _authzPerf.mmuIsUserInOfficerScope;
+  var mmuIsTaskOverdue_ = _tskPerf.mmuIsTaskOverdue;
 }
 
 var MMU_SCORECARD_WEIGHTS = {
@@ -31,7 +31,7 @@ var MMU_SCORECARD_WEIGHTS = {
   discipline: 0.10
 };
 
-function mmuRound1(num) {
+function mmuRound1_(num) {
   return Math.round(Number(num || 0) * 10) / 10;
 }
 
@@ -42,25 +42,25 @@ function mmuRound1(num) {
  * @param {boolean} isWrite
  * @param {Object=} options
  */
-function mmuAssertPerformanceScope(actor, subjectUserId, isWrite, options) {
+function mmuAssertPerformanceScope_(actor, subjectUserId, isWrite, options) {
   if (!subjectUserId) {
-    throw mmuAuthError('INVALID_INPUT', 'subject_user_id wajib diisi.');
+    throw mmuAuthError_('INVALID_INPUT', 'subject_user_id wajib diisi.');
   }
   if (actor.role === MMU_ROLES.MANAGER) {
     return;
   }
   if (actor.role === MMU_ROLES.OFFICER) {
     if (isWrite && subjectUserId === actor.user_id) {
-      throw mmuAuthError('FORBIDDEN', 'Officer tidak dapat menilai atau memfinalisasi review dirinya sendiri.');
+      throw mmuAuthError_('FORBIDDEN', 'Officer tidak dapat menilai atau memfinalisasi review dirinya sendiri.');
     }
-    if (!mmuIsUserInOfficerScope(actor, subjectUserId, options)) {
-      throw mmuAuthError('FORBIDDEN', 'Officer hanya berhak mengakses kinerja dalam lingkup timnya.');
+    if (!mmuIsUserInOfficerScope_(actor, subjectUserId, options)) {
+      throw mmuAuthError_('FORBIDDEN', 'Officer hanya berhak mengakses kinerja dalam lingkup timnya.');
     }
     return;
   }
   // TECHNICIAN
   if (isWrite || subjectUserId !== actor.user_id) {
-    throw mmuAuthError('FORBIDDEN', 'Teknisi hanya dapat melihat ringkasan kinerja miliknya sendiri.');
+    throw mmuAuthError_('FORBIDDEN', 'Teknisi hanya dapat melihat ringkasan kinerja miliknya sendiri.');
   }
 }
 
@@ -72,15 +72,15 @@ function mmuAssertPerformanceScope(actor, subjectUserId, isWrite, options) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuCollectPerformanceRecords(subjectUserId, periodStart, periodEnd, options) {
+function mmuCollectPerformanceRecords_(subjectUserId, periodStart, periodEnd, options) {
   var opts = options || {};
-  var subject = mmuRepoGetById('USERS', subjectUserId, opts);
-  if (!subject) throw mmuAuthError('NOT_FOUND', 'Pengguna subjek review tidak ditemukan.');
+  var subject = mmuRepoGetById_('USERS', subjectUserId, opts);
+  if (!subject) throw mmuAuthError_('NOT_FOUND', 'Pengguna subjek review tidak ditemukan.');
 
-  var allTasks = mmuRepoReadAll('TASKS', opts);
-  var allTargets = mmuRepoReadAll('TARGETS', opts);
-  var allUpdates = mmuRepoReadAll('TASK_UPDATES', opts);
-  var allBlockers = mmuRepoReadAll('BLOCKERS', opts);
+  var allTasks = mmuRepoReadAll_('TASKS', opts);
+  var allTargets = mmuRepoReadAll_('TARGETS', opts);
+  var allUpdates = mmuRepoReadAll_('TASK_UPDATES', opts);
+  var allBlockers = mmuRepoReadAll_('BLOCKERS', opts);
 
   // Tugas milik subjek yang jatuh tempo dalam periode [periodStart, periodEnd]
   var tasksInPeriod = allTasks.filter(function (t) {
@@ -114,7 +114,7 @@ function mmuCollectPerformanceRecords(subjectUserId, periodStart, periodEnd, opt
     return compAt && String(t.due_at || '') && compAt <= String(t.due_at);
   });
   var overdueTasks = eligibleTasks.filter(function (t) {
-    return mmuIsTaskOverdue(t, periodEnd + 'T23:59:59+07:00');
+    return mmuIsTaskOverdue_(t, periodEnd + 'T23:59:59+07:00');
   });
   var blockedTasks = eligibleTasks.filter(function (t) {
     return t.status === 'BLOCKED' || Boolean(blockerTaskIds[t.task_id]);
@@ -152,8 +152,8 @@ function mmuCollectPerformanceRecords(subjectUserId, periodStart, periodEnd, opt
  * @param {Object=} options
  * @return {Object}
  */
-function mmuCalculateScorecardMetrics(subjectUserId, periodStart, periodEnd, rubricInput, options) {
-  var rec = mmuCollectPerformanceRecords(subjectUserId, periodStart, periodEnd, options);
+function mmuCalculateScorecardMetrics_(subjectUserId, periodStart, periodEnd, rubricInput, options) {
+  var rec = mmuCollectPerformanceRecords_(subjectUserId, periodStart, periodEnd, options);
   var rubric = rubricInput || {};
 
   // 1. Target achievement (30%)
@@ -162,30 +162,30 @@ function mmuCalculateScorecardMetrics(subjectUserId, periodStart, periodEnd, rub
     var sumPct = rec.subjectTargets.reduce(function (acc, tg) {
       return acc + Number(tg.progress_percent || 0);
     }, 0);
-    targetScore = mmuRound1(sumPct / rec.subjectTargets.length);
+    targetScore = mmuRound1_(sumPct / rec.subjectTargets.length);
   }
 
   // 2. On-time completion (20%)
   var onTimeScore = rec.eligibleTasks.length > 0
-    ? mmuRound1((rec.onTimeTasks.length / rec.eligibleTasks.length) * 100)
+    ? mmuRound1_((rec.onTimeTasks.length / rec.eligibleTasks.length) * 100)
     : 100;
 
   // 3. Work quality (20%)
   var qualityScore = rec.verifiedTasks.length > 0
-    ? mmuRound1(Math.max(0, ((rec.verifiedTasks.length - rec.tasksWithRework.length) / rec.verifiedTasks.length) * 100))
+    ? mmuRound1_(Math.max(0, ((rec.verifiedTasks.length - rec.tasksWithRework.length) / rec.verifiedTasks.length) * 100))
     : 100;
 
   // 4. Initiative & problem solving (20%) - rubrik berbasis bukti dari reviewer
   var initiativeScore = rubric.initiative_score !== undefined
-    ? mmuRound1(Math.max(0, Math.min(100, Number(rubric.initiative_score))))
+    ? mmuRound1_(Math.max(0, Math.min(100, Number(rubric.initiative_score))))
     : 0;
 
   // 5. Discipline & reporting (10%)
   var disciplineScore = rec.eligibleTasks.length > 0
-    ? mmuRound1((rec.tasksWithUpdates.length / rec.eligibleTasks.length) * 100)
+    ? mmuRound1_((rec.tasksWithUpdates.length / rec.eligibleTasks.length) * 100)
     : 100;
 
-  var overallScore = mmuRound1(
+  var overallScore = mmuRound1_(
     targetScore * MMU_SCORECARD_WEIGHTS.target_achievement +
     onTimeScore * MMU_SCORECARD_WEIGHTS.on_time_completion +
     qualityScore * MMU_SCORECARD_WEIGHTS.work_quality +
@@ -238,14 +238,14 @@ function mmuCalculateScorecardMetrics(subjectUserId, periodStart, periodEnd, rub
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function getWeeklyReviewSummary(sessionToken, subjectUserId, periodStart, periodEnd, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var targetUserId = subjectUserId || ctx.user.user_id;
-    mmuAssertPerformanceScope(ctx.user, targetUserId, false, opts);
+    mmuAssertPerformanceScope_(ctx.user, targetUserId, false, opts);
 
-    var rec = mmuCollectPerformanceRecords(targetUserId, periodStart, periodEnd, opts);
+    var rec = mmuCollectPerformanceRecords_(targetUserId, periodStart, periodEnd, opts);
     return {
       ok: true,
       data: {
@@ -281,20 +281,20 @@ function getWeeklyReviewSummary(sessionToken, subjectUserId, periodStart, period
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createPerformanceReview(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
     if (!payload || !payload.subject_user_id || !payload.period_start || !payload.period_end) {
-      throw mmuAuthError('INVALID_INPUT', 'subject_user_id, period_start, dan period_end wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'subject_user_id, period_start, dan period_end wajib diisi.');
     }
 
-    mmuAssertPerformanceScope(ctx.user, payload.subject_user_id, true, opts);
+    mmuAssertPerformanceScope_(ctx.user, payload.subject_user_id, true, opts);
 
     var periodType = String(payload.review_period_type || 'MONTHLY').trim().toUpperCase();
-    var calc = mmuCalculateScorecardMetrics(
+    var calc = mmuCalculateScorecardMetrics_(
       payload.subject_user_id,
       payload.period_start,
       payload.period_end,
@@ -305,7 +305,7 @@ function createPerformanceReview(sessionToken, payload, options) {
       opts
     );
 
-    var created = mmuRepoInsert('PERFORMANCE_REVIEWS', {
+    var created = mmuRepoInsert_('PERFORMANCE_REVIEWS', {
       review_period_type: periodType,
       period_start: payload.period_start,
       period_end: payload.period_end,
@@ -323,7 +323,7 @@ function createPerformanceReview(sessionToken, payload, options) {
       finalized_at: ''
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'PERFORMANCE_REVIEW_CREATED',
       entity_type: 'PERFORMANCE_REVIEW',
@@ -358,25 +358,25 @@ function createPerformanceReview(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function addEmployeeReviewComment(sessionToken, reviewId, commentText, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var review = mmuRepoGetById('PERFORMANCE_REVIEWS', reviewId, opts);
-    if (!review) throw mmuAuthError('NOT_FOUND', 'Review kinerja tidak ditemukan.');
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var review = mmuRepoGetById_('PERFORMANCE_REVIEWS', reviewId, opts);
+    if (!review) throw mmuAuthError_('NOT_FOUND', 'Review kinerja tidak ditemukan.');
 
     if (review.subject_user_id !== ctx.user.user_id && ctx.user.role !== MMU_ROLES.MANAGER) {
-      throw mmuAuthError('FORBIDDEN', 'Hanya karyawan bersangkutan yang dapat menambahkan klarifikasi.');
+      throw mmuAuthError_('FORBIDDEN', 'Hanya karyawan bersangkutan yang dapat menambahkan klarifikasi.');
     }
 
     var clean = String(commentText || '').trim();
-    if (!clean) throw mmuAuthError('INVALID_INPUT', 'Komentar klarifikasi tidak boleh kosong.');
+    if (!clean) throw mmuAuthError_('INVALID_INPUT', 'Komentar klarifikasi tidak boleh kosong.');
 
-    var updated = mmuRepoUpdate('PERFORMANCE_REVIEWS', reviewId, {
+    var updated = mmuRepoUpdate_('PERFORMANCE_REVIEWS', reviewId, {
       employee_comment: clean
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'PERFORMANCE_EMPLOYEE_COMMENT',
       entity_type: 'PERFORMANCE_REVIEW',
@@ -405,23 +405,23 @@ function addEmployeeReviewComment(sessionToken, reviewId, commentText, options) 
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function finalizePerformanceReview(sessionToken, reviewId, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
-    var review = mmuRepoGetById('PERFORMANCE_REVIEWS', reviewId, opts);
-    if (!review) throw mmuAuthError('NOT_FOUND', 'Review kinerja tidak ditemukan.');
+    var review = mmuRepoGetById_('PERFORMANCE_REVIEWS', reviewId, opts);
+    if (!review) throw mmuAuthError_('NOT_FOUND', 'Review kinerja tidak ditemukan.');
 
-    mmuAssertPerformanceScope(ctx.user, review.subject_user_id, true, opts);
+    mmuAssertPerformanceScope_(ctx.user, review.subject_user_id, true, opts);
 
-    var updated = mmuRepoUpdate('PERFORMANCE_REVIEWS', reviewId, {
+    var updated = mmuRepoUpdate_('PERFORMANCE_REVIEWS', reviewId, {
       status: 'FINALIZED',
-      finalized_at: mmuFormatWibIso()
+      finalized_at: mmuFormatWibIso_()
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'PERFORMANCE_REVIEW_FINALIZED',
       entity_type: 'PERFORMANCE_REVIEW',
@@ -449,16 +449,16 @@ function finalizePerformanceReview(sessionToken, reviewId, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listPerformanceReviews(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var all = mmuRepoReadAll('PERFORMANCE_REVIEWS', opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var all = mmuRepoReadAll_('PERFORMANCE_REVIEWS', opts);
     var scoped = all.filter(function (r) {
       if (ctx.user.role === MMU_ROLES.MANAGER) return true;
       if (ctx.user.role === MMU_ROLES.OFFICER) {
         return r.subject_user_id === ctx.user.user_id ||
-          mmuIsUserInOfficerScope(ctx.user, r.subject_user_id, opts);
+          mmuIsUserInOfficerScope_(ctx.user, r.subject_user_id, opts);
       }
       return r.subject_user_id === ctx.user.user_id;
     });
@@ -481,19 +481,19 @@ function listPerformanceReviews(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createCoachingNote(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
     if (!payload || !payload.employee_user_id || !String(payload.topic || '').trim() || !String(payload.agreed_action || '').trim()) {
-      throw mmuAuthError('INVALID_INPUT', 'employee_user_id, topik, dan aksi tindak lanjut wajib diisi.');
+      throw mmuAuthError_('INVALID_INPUT', 'employee_user_id, topik, dan aksi tindak lanjut wajib diisi.');
     }
 
-    mmuAssertPerformanceScope(ctx.user, payload.employee_user_id, true, opts);
+    mmuAssertPerformanceScope_(ctx.user, payload.employee_user_id, true, opts);
 
-    var created = mmuRepoInsert('COACHING_NOTES', {
+    var created = mmuRepoInsert_('COACHING_NOTES', {
       employee_user_id: payload.employee_user_id,
       reviewer_user_id: ctx.user.user_id,
       related_review_id: String(payload.related_review_id || '').trim(),
@@ -519,7 +519,7 @@ function createCoachingNote(sessionToken, payload, options) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MMU_SCORECARD_WEIGHTS: MMU_SCORECARD_WEIGHTS,
-    mmuCalculateScorecardMetrics: mmuCalculateScorecardMetrics,
+    mmuCalculateScorecardMetrics: mmuCalculateScorecardMetrics_,
     getWeeklyReviewSummary: getWeeklyReviewSummary,
     createPerformanceReview: createPerformanceReview,
     addEmployeeReviewComment: addEmployeeReviewComment,

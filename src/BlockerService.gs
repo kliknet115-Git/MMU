@@ -7,18 +7,18 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _cfgBlk = require('./Config.gs');
   var _dbBlk = require('./DatabaseService.gs');
   var _authzBlk = require('./AuthorizationService.gs');
-  var mmuNewUuid = _cfgBlk.mmuNewUuid;
-  var mmuFormatWibIso = _cfgBlk.mmuFormatWibIso;
-  var mmuNormalizeBoolean = _cfgBlk.mmuNormalizeBoolean;
-  var mmuRepoReadAll = _dbBlk.mmuRepoReadAll;
-  var mmuRepoGetById = _dbBlk.mmuRepoGetById;
-  var mmuRepoInsert = _dbBlk.mmuRepoInsert;
-  var mmuRepoUpdate = _dbBlk.mmuRepoUpdate;
+  var mmuNewUuid_ = _cfgBlk.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgBlk.mmuFormatWibIso;
+  var mmuNormalizeBoolean_ = _cfgBlk.mmuNormalizeBoolean;
+  var mmuRepoReadAll_ = _dbBlk.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbBlk.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbBlk.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbBlk.mmuRepoUpdate;
   var MMU_ROLES = _authzBlk.MMU_ROLES;
-  var mmuAuthError = _authzBlk.mmuAuthError;
-  var mmuRequireUser = _authzBlk.mmuRequireUser;
-  var mmuIsUserInOfficerScope = _authzBlk.mmuIsUserInOfficerScope;
-  var mmuRequireRecordScope = _authzBlk.mmuRequireRecordScope;
+  var mmuAuthError_ = _authzBlk.mmuAuthError;
+  var mmuRequireUser_ = _authzBlk.mmuRequireUser;
+  var mmuIsUserInOfficerScope_ = _authzBlk.mmuIsUserInOfficerScope;
+  var mmuRequireRecordScope_ = _authzBlk.mmuRequireRecordScope;
 }
 
 var MMU_BLOCKER_TYPES = [
@@ -34,19 +34,19 @@ var MMU_BLOCKER_STATUSES = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CANC
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function createBlocker(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     if (!payload || typeof payload !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Payload hambatan tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Payload hambatan tidak valid.');
     }
 
     var taskId = String(payload.task_id || '').trim();
-    var task = mmuRepoGetById('TASKS', taskId, opts);
-    if (!task) throw mmuAuthError('NOT_FOUND', 'Tugas terkait tidak ditemukan.');
+    var task = mmuRepoGetById_('TASKS', taskId, opts);
+    if (!task) throw mmuAuthError_('NOT_FOUND', 'Tugas terkait tidak ditemukan.');
 
-    mmuRequireRecordScope(ctx.user, 'TASK', task, 'UPDATE_PROGRESS', opts);
+    mmuRequireRecordScope_(ctx.user, 'TASK', task, 'UPDATE_PROGRESS', opts);
 
     var blockerType = String(payload.blocker_type || 'other').trim().toLowerCase();
     var description = String(payload.description || '').trim();
@@ -56,18 +56,18 @@ function createBlocker(sessionToken, payload, options) {
     var expectedResolution = String(payload.expected_resolution_at || '').trim();
 
     if (MMU_BLOCKER_TYPES.indexOf(blockerType) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Tipe hambatan tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Tipe hambatan tidak valid.');
     }
-    if (!description) throw mmuAuthError('INVALID_INPUT', 'Deskripsi hambatan wajib diisi.');
-    if (!ownerId) throw mmuAuthError('INVALID_INPUT', 'Pemilik tindak lanjut hambatan (owner_user_id) wajib diisi.');
-    if (!expectedResolution) throw mmuAuthError('INVALID_INPUT', 'Perkiraan tanggal selesai hambatan wajib diisi.');
+    if (!description) throw mmuAuthError_('INVALID_INPUT', 'Deskripsi hambatan wajib diisi.');
+    if (!ownerId) throw mmuAuthError_('INVALID_INPUT', 'Pemilik tindak lanjut hambatan (owner_user_id) wajib diisi.');
+    if (!expectedResolution) throw mmuAuthError_('INVALID_INPUT', 'Perkiraan tanggal selesai hambatan wajib diisi.');
 
-    var ownerUser = mmuRepoGetById('USERS', ownerId, opts);
-    if (!ownerUser || !mmuNormalizeBoolean(ownerUser.active)) {
-      throw mmuAuthError('INVALID_INPUT', 'Owner hambatan tidak ditemukan atau nonaktif.');
+    var ownerUser = mmuRepoGetById_('USERS', ownerId, opts);
+    if (!ownerUser || !mmuNormalizeBoolean_(ownerUser.active)) {
+      throw mmuAuthError_('INVALID_INPUT', 'Owner hambatan tidak ditemukan atau nonaktif.');
     }
 
-    var created = mmuRepoInsert('BLOCKERS', {
+    var created = mmuRepoInsert_('BLOCKERS', {
       task_id: taskId,
       reported_by: ctx.user.user_id,
       blocker_type: blockerType,
@@ -84,11 +84,11 @@ function createBlocker(sessionToken, payload, options) {
 
     // Pindahkan status task ke BLOCKED bila saat ini ACKNOWLEDGED atau IN_PROGRESS (tanpa menghapus due_at)
     if (task.status === 'ACKNOWLEDGED' || task.status === 'IN_PROGRESS') {
-      mmuRepoUpdate('TASKS', taskId, {
+      mmuRepoUpdate_('TASKS', taskId, {
         status: 'BLOCKED',
         updated_by: ctx.user.user_id
       }, opts);
-      mmuRepoInsert('TASK_UPDATES', {
+      mmuRepoInsert_('TASK_UPDATES', {
         task_id: taskId,
         user_id: ctx.user.user_id,
         update_type: 'BLOCKER_REPORTED',
@@ -99,7 +99,7 @@ function createBlocker(sessionToken, payload, options) {
       }, opts);
     }
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'BLOCKER_CREATED',
       entity_type: 'BLOCKER',
@@ -132,19 +132,19 @@ function createBlocker(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listBlockers(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     var actor = ctx.user;
-    var all = mmuRepoReadAll('BLOCKERS', opts);
+    var all = mmuRepoReadAll_('BLOCKERS', opts);
 
     var scoped = all;
     if (actor.role === MMU_ROLES.OFFICER) {
       scoped = all.filter(function (b) {
         return b.owner_user_id === actor.user_id ||
           b.reported_by === actor.user_id ||
-          mmuIsUserInOfficerScope(actor, b.reported_by, opts);
+          mmuIsUserInOfficerScope_(actor, b.reported_by, opts);
       });
     } else if (actor.role === MMU_ROLES.TECHNICIAN) {
       scoped = all.filter(function (b) {
@@ -178,38 +178,38 @@ function listBlockers(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function updateBlockerStatus(sessionToken, blockerId, toStatusInput, resolutionNote, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var blocker = mmuRepoGetById('BLOCKERS', blockerId, opts);
-    if (!blocker) throw mmuAuthError('NOT_FOUND', 'Hambatan tidak ditemukan.');
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var blocker = mmuRepoGetById_('BLOCKERS', blockerId, opts);
+    if (!blocker) throw mmuAuthError_('NOT_FOUND', 'Hambatan tidak ditemukan.');
 
     var toStatus = String(toStatusInput || '').trim().toUpperCase();
     if (MMU_BLOCKER_STATUSES.indexOf(toStatus) === -1) {
-      throw mmuAuthError('INVALID_STATUS', 'Status hambatan tidak valid.');
+      throw mmuAuthError_('INVALID_STATUS', 'Status hambatan tidak valid.');
     }
 
     if (ctx.user.role === MMU_ROLES.TECHNICIAN && blocker.owner_user_id !== ctx.user.user_id) {
-      throw mmuAuthError('FORBIDDEN', 'Teknisi hanya dapat memperbarui aksi hambatan yang ditugaskan kepadanya.');
+      throw mmuAuthError_('FORBIDDEN', 'Teknisi hanya dapat memperbarui aksi hambatan yang ditugaskan kepadanya.');
     }
     if (ctx.user.role === MMU_ROLES.OFFICER &&
       blocker.owner_user_id !== ctx.user.user_id &&
-      !mmuIsUserInOfficerScope(ctx.user, blocker.reported_by, opts)) {
-      throw mmuAuthError('FORBIDDEN', 'Hambatan berada di luar lingkup tim Officer.');
+      !mmuIsUserInOfficerScope_(ctx.user, blocker.reported_by, opts)) {
+      throw mmuAuthError_('FORBIDDEN', 'Hambatan berada di luar lingkup tim Officer.');
     }
 
     var note = String(resolutionNote || '').trim();
     if ((toStatus === 'RESOLVED' || toStatus === 'CANCELLED') && !note) {
-      throw mmuAuthError('REASON_REQUIRED', 'Catatan penyelesaian wajib diisi saat menutup hambatan.');
+      throw mmuAuthError_('REASON_REQUIRED', 'Catatan penyelesaian wajib diisi saat menutup hambatan.');
     }
 
     var patch = { status: toStatus };
     if (note) patch.resolution_note = note;
-    if (toStatus === 'RESOLVED') patch.resolved_at = mmuFormatWibIso();
+    if (toStatus === 'RESOLVED') patch.resolved_at = mmuFormatWibIso_();
 
-    var updated = mmuRepoUpdate('BLOCKERS', blockerId, patch, opts);
-    mmuRepoInsert('AUDIT_LOG', {
+    var updated = mmuRepoUpdate_('BLOCKERS', blockerId, patch, opts);
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'BLOCKER_STATUS_UPDATED',
       entity_type: 'BLOCKER',

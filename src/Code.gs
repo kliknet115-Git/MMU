@@ -20,7 +20,7 @@ function doGet() {
  * @param {string} filename
  * @return {string}
  */
-function include(filename) {
+function include_(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
@@ -28,7 +28,7 @@ function include(filename) {
  * Stage 0 PoC probe (dipertahankan untuk diagnostik internal).
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function stage0AuthProbe() {
+function stage0AuthProbe_() {
   var requestId = Utilities.getUuid();
   try {
     var activeEmail = '';
@@ -40,7 +40,7 @@ function stage0AuthProbe() {
       data: {
         stage: 'STAGE_2_READY',
         scriptTimeZone: Session.getScriptTimeZone(),
-        serverTimeWib: mmuFormatWibIso(),
+        serverTimeWib: mmuFormatWibIso_(),
         activeUserEmailAvailable: Boolean(activeEmail),
         effectiveUserEmailAvailable: Boolean(effectiveEmail)
       },
@@ -60,15 +60,15 @@ function stage0AuthProbe() {
 // === STAGE 2: AUTHENTICATION ENDPOINTS ===
 
 function authRequestOtp(email) {
-  return requestEmailOtp(email);
+  return requestEmailOtp_(email);
 }
 
 function authVerifyOtp(email, otpCode, challengeId) {
-  return verifyEmailOtp(email, otpCode, challengeId);
+  return verifyEmailOtp_(email, otpCode, challengeId);
 }
 
 function authLoginPassword(email, password) {
-  return loginWithPassword(email, password);
+  return loginWithPassword_(email, password);
 }
 
 function authSetUserPassword(sessionToken, targetUserId, newPassword) {
@@ -208,9 +208,9 @@ function telegramGetAdminStatus(sessionToken) {
 }
 
 function telegramSendTestReminder(sessionToken, messageText) {
-  var ctx = mmuRequireUser(sessionToken);
-  mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
-  var queued = enqueueNotification({
+  var ctx = mmuRequireUser_(sessionToken);
+  mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
+  var queued = enqueueNotification_({
     idempotency_key: 'MANUAL_TEST:' + ctx.user.user_id + ':' + Date.now(),
     recipient_user_id: ctx.user.user_id,
     event_type: 'MANUAL_TEST',
@@ -218,8 +218,8 @@ function telegramSendTestReminder(sessionToken, messageText) {
     entity_id: 'TEST',
     message_text: String(messageText || '[MMU] Pesan uji Telegram Stage 6.')
   });
-  var processed = processNotificationQueue();
-  return { ok: true, data: { queued: queued, processed: processed.data }, error: null, requestId: mmuNewUuid() };
+  var processed = processNotificationQueue_();
+  return { ok: true, data: { queued: queued, processed: processed.data }, error: null, requestId: mmuNewUuid_() };
 }
 
 // === STAGE 7: WEEKLY & MONTHLY PERFORMANCE REVIEWS ===

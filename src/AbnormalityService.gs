@@ -8,15 +8,15 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _dbAbn = require('./DatabaseService.gs');
   var _authzAbn = require('./AuthorizationService.gs');
   var _tskAbn = require('./TaskService.gs');
-  var mmuNewUuid = _cfgAbn.mmuNewUuid;
-  var mmuRepoReadAll = _dbAbn.mmuRepoReadAll;
-  var mmuRepoGetById = _dbAbn.mmuRepoGetById;
-  var mmuRepoInsert = _dbAbn.mmuRepoInsert;
-  var mmuRepoUpdate = _dbAbn.mmuRepoUpdate;
+  var mmuNewUuid_ = _cfgAbn.mmuNewUuid;
+  var mmuRepoReadAll_ = _dbAbn.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbAbn.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbAbn.mmuRepoInsert;
+  var mmuRepoUpdate_ = _dbAbn.mmuRepoUpdate;
   var MMU_ROLES = _authzAbn.MMU_ROLES;
-  var mmuAuthError = _authzAbn.mmuAuthError;
-  var mmuRequireUser = _authzAbn.mmuRequireUser;
-  var mmuRequireRole = _authzAbn.mmuRequireRole;
+  var mmuAuthError_ = _authzAbn.mmuAuthError;
+  var mmuRequireUser_ = _authzAbn.mmuRequireUser;
+  var mmuRequireRole_ = _authzAbn.mmuRequireRole;
   var createTask = _tskAbn.createTask;
 }
 
@@ -28,12 +28,12 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function submitAbnormalityReport(sessionToken, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
     if (!payload || typeof payload !== 'object') {
-      throw mmuAuthError('INVALID_INPUT', 'Payload laporan abnormalitas tidak valid.');
+      throw mmuAuthError_('INVALID_INPUT', 'Payload laporan abnormalitas tidak valid.');
     }
 
     var reportType = String(payload.report_type || 'ABNORMALITY').trim().toUpperCase();
@@ -42,12 +42,12 @@ function submitAbnormalityReport(sessionToken, payload, options) {
     var severity = String(payload.severity || 'NORMAL').trim().toUpperCase();
 
     if (['ABNORMALITY', 'IMPROVEMENT'].indexOf(reportType) === -1) {
-      throw mmuAuthError('INVALID_INPUT', 'Tipe laporan harus ABNORMALITY atau IMPROVEMENT.');
+      throw mmuAuthError_('INVALID_INPUT', 'Tipe laporan harus ABNORMALITY atau IMPROVEMENT.');
     }
-    if (!location) throw mmuAuthError('INVALID_INPUT', 'Lokasi/peralatan wajib diisi.');
-    if (!description) throw mmuAuthError('INVALID_INPUT', 'Deskripsi temuan wajib diisi.');
+    if (!location) throw mmuAuthError_('INVALID_INPUT', 'Lokasi/peralatan wajib diisi.');
+    if (!description) throw mmuAuthError_('INVALID_INPUT', 'Deskripsi temuan wajib diisi.');
 
-    var created = mmuRepoInsert('ABNORMALITY_REPORTS', {
+    var created = mmuRepoInsert_('ABNORMALITY_REPORTS', {
       reported_by: ctx.user.user_id,
       report_type: reportType,
       equipment_location: location,
@@ -62,7 +62,7 @@ function submitAbnormalityReport(sessionToken, payload, options) {
       created_task_id: ''
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'ABNORMALITY_REPORTED',
       entity_type: 'ABNORMALITY_REPORT',
@@ -98,11 +98,11 @@ function submitAbnormalityReport(sessionToken, payload, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function listAbnormalityReports(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var all = mmuRepoReadAll('ABNORMALITY_REPORTS', opts);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var all = mmuRepoReadAll_('ABNORMALITY_REPORTS', opts);
     var scoped = ctx.user.role === MMU_ROLES.TECHNICIAN
       ? all.filter(function (r) { return r.reported_by === ctx.user.user_id; })
       : all;
@@ -132,15 +132,15 @@ function listAbnormalityReports(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function triageAbnormalityReport(sessionToken, reportId, decision, payload, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   var extra = payload || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER, MMU_ROLES.OFFICER]);
 
-    var report = mmuRepoGetById('ABNORMALITY_REPORTS', reportId, opts);
-    if (!report) throw mmuAuthError('NOT_FOUND', 'Laporan abnormalitas tidak ditemukan.');
+    var report = mmuRepoGetById_('ABNORMALITY_REPORTS', reportId, opts);
+    if (!report) throw mmuAuthError_('NOT_FOUND', 'Laporan abnormalitas tidak ditemukan.');
 
     var dec = String(decision || '').trim().toUpperCase();
     var note = String(extra.triage_note || extra.reason || '').trim();
@@ -161,29 +161,29 @@ function triageAbnormalityReport(sessionToken, reportId, decision, payload, opti
         safety_notes: String(extra.safety_notes || 'Periksa izin kerja & isolasi LOTO sebelum eksekusi.').trim()
       }, opts);
       if (!taskRes.ok) {
-        throw mmuAuthError(taskRes.error.code, taskRes.error.message);
+        throw mmuAuthError_(taskRes.error.code, taskRes.error.message);
       }
       createdTaskId = taskRes.data.task.task_id;
       nextStatus = 'ACCEPTED_TASK_CREATED';
     } else if (dec === 'REJECT' || dec === 'DUPLICATE' || dec === 'REQUEST_CLARIFICATION') {
       if (!note) {
-        throw mmuAuthError('REASON_REQUIRED', 'Catatan/alasan triase wajib diisi untuk keputusan ' + dec + '.');
+        throw mmuAuthError_('REASON_REQUIRED', 'Catatan/alasan triase wajib diisi untuk keputusan ' + dec + '.');
       }
       nextStatus = dec === 'REJECT' ? 'REJECTED'
         : dec === 'DUPLICATE' ? 'DUPLICATE'
         : 'CLARIFICATION_REQUESTED';
     } else {
-      throw mmuAuthError('INVALID_INPUT', 'Keputusan triase tidak dikenali.');
+      throw mmuAuthError_('INVALID_INPUT', 'Keputusan triase tidak dikenali.');
     }
 
-    var updated = mmuRepoUpdate('ABNORMALITY_REPORTS', reportId, {
+    var updated = mmuRepoUpdate_('ABNORMALITY_REPORTS', reportId, {
       status: nextStatus,
       triaged_by: ctx.user.user_id,
       triage_note: note || ('Diterima menjadi task ' + createdTaskId),
       created_task_id: createdTaskId || report.created_task_id
     }, opts);
 
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: ctx.user.user_id,
       action: 'ABNORMALITY_TRIAGED',
       entity_type: 'ABNORMALITY_REPORT',

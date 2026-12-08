@@ -9,14 +9,14 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _regMig = require('./SchemaRegistry.gs');
   var _dbMig = require('./DatabaseService.gs');
   var MMU_CONFIG = _cfgMig.MMU_CONFIG;
-  var mmuNewUuid = _cfgMig.mmuNewUuid;
-  var mmuFormatWibIso = _cfgMig.mmuFormatWibIso;
-  var mmuGetTablesForStage = _regMig.mmuGetTablesForStage;
-  var mmuGetFutureTablesAfterStage = _regMig.mmuGetFutureTablesAfterStage;
-  var mmuOpenSpreadsheet = _dbMig.mmuOpenSpreadsheet;
-  var mmuWithWriteLock = _dbMig.mmuWithWriteLock;
-  var mmuReadSheetMatrix = _dbMig.mmuReadSheetMatrix;
-  var mmuRepoUpsertSetting = _dbMig.mmuRepoUpsertSetting;
+  var mmuNewUuid_ = _cfgMig.mmuNewUuid;
+  var mmuFormatWibIso_ = _cfgMig.mmuFormatWibIso;
+  var mmuGetTablesForStage_ = _regMig.mmuGetTablesForStage;
+  var mmuGetFutureTablesAfterStage_ = _regMig.mmuGetFutureTablesAfterStage;
+  var mmuOpenSpreadsheet_ = _dbMig.mmuOpenSpreadsheet;
+  var mmuWithWriteLock_ = _dbMig.mmuWithWriteLock;
+  var mmuReadSheetMatrix_ = _dbMig.mmuReadSheetMatrix;
+  var mmuRepoUpsertSetting_ = _dbMig.mmuRepoUpsertSetting;
 }
 
 /**
@@ -25,7 +25,7 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * @param {Array<string>} expectedHeaders
  * @return {{ status: string, missingTrailing: Array<string>, mismatchedColumns: Array<Object> }}
  */
-function mmuInspectHeaders(existingHeaders, expectedHeaders) {
+function mmuInspectHeaders_(existingHeaders, expectedHeaders) {
   if (!existingHeaders || existingHeaders.length === 0) {
     return { status: 'EMPTY', missingTrailing: expectedHeaders.slice(), mismatchedColumns: [] };
   }
@@ -62,16 +62,16 @@ function mmuInspectHeaders(existingHeaders, expectedHeaders) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function initializeDatabase(options) {
-  var requestId = mmuNewUuid();
+function initializeDatabase_(options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   var targetStage = opts.maxStage !== undefined ? Number(opts.maxStage) : MMU_CONFIG.CURRENT_STAGE;
 
   try {
-    var result = mmuWithWriteLock(function () {
-      var ss = mmuOpenSpreadsheet(opts);
-      var allowedTables = mmuGetTablesForStage(targetStage);
-      var futureTables = mmuGetFutureTablesAfterStage(targetStage).map(function (t) { return t.name; });
+    var result = mmuWithWriteLock_(function () {
+      var ss = mmuOpenSpreadsheet_(opts);
+      var allowedTables = mmuGetTablesForStage_(targetStage);
+      var futureTables = mmuGetFutureTablesAfterStage_(targetStage).map(function (t) { return t.name; });
 
       var created = [];
       var unchanged = [];
@@ -92,7 +92,7 @@ function initializeDatabase(options) {
           continue;
         }
 
-        var matrix = mmuReadSheetMatrix(sheet);
+        var matrix = mmuReadSheetMatrix_(sheet);
         if (matrix.headers.length === 0 && sheet.getLastRow() === 0) {
           sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
           if (typeof sheet.setFrozenRows === 'function') {
@@ -102,7 +102,7 @@ function initializeDatabase(options) {
           continue;
         }
 
-        var inspection = mmuInspectHeaders(matrix.headers, def.headers);
+        var inspection = mmuInspectHeaders_(matrix.headers, def.headers);
         if (inspection.status === 'MATCH') {
           unchanged.push(def.name);
         } else if (inspection.status === 'MISSING_TRAILING') {
@@ -128,21 +128,21 @@ function initializeDatabase(options) {
           spreadsheet: ss,
           lock: { waitLock: function () {}, releaseLock: function () {} }
         };
-        mmuRepoUpsertSetting(
+        mmuRepoUpsertSetting_(
           'schema_version',
           MMU_CONFIG.SCHEMA_VERSION,
           'Versi skema database Google Sheets MMU',
           'SYSTEM_MIGRATION',
           repoOpts
         );
-        mmuRepoUpsertSetting(
+        mmuRepoUpsertSetting_(
           'active_stage',
           String(targetStage),
           'Stage implementasi aktif untuk inisialisasi tabel',
           'SYSTEM_MIGRATION',
           repoOpts
         );
-        mmuRepoUpsertSetting(
+        mmuRepoUpsertSetting_(
           'timezone',
           MMU_CONFIG.TIMEZONE,
           'Zona waktu standar aplikasi MMU',
@@ -161,7 +161,7 @@ function initializeDatabase(options) {
       return {
         schemaVersion: MMU_CONFIG.SCHEMA_VERSION,
         stage: targetStage,
-        initializedAt: mmuFormatWibIso(),
+        initializedAt: mmuFormatWibIso_(),
         created: created,
         unchanged: unchanged,
         migrated: migrated,
@@ -206,15 +206,15 @@ function initializeDatabase(options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function databaseHealthCheck(options) {
-  var requestId = mmuNewUuid();
+function databaseHealthCheck_(options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   var targetStage = opts.maxStage !== undefined ? Number(opts.maxStage) : MMU_CONFIG.CURRENT_STAGE;
 
   try {
-    var ss = mmuOpenSpreadsheet(opts);
-    var expectedTables = mmuGetTablesForStage(targetStage);
-    var futureTables = mmuGetFutureTablesAfterStage(targetStage);
+    var ss = mmuOpenSpreadsheet_(opts);
+    var expectedTables = mmuGetTablesForStage_(targetStage);
+    var futureTables = mmuGetFutureTablesAfterStage_(targetStage);
 
     var missingTables = [];
     var headerMismatches = [];
@@ -229,8 +229,8 @@ function databaseHealthCheck(options) {
         continue;
       }
 
-      var matrix = mmuReadSheetMatrix(sheet);
-      var inspection = mmuInspectHeaders(matrix.headers, def.headers);
+      var matrix = mmuReadSheetMatrix_(sheet);
+      var inspection = mmuInspectHeaders_(matrix.headers, def.headers);
       if (inspection.status !== 'MATCH') {
         headerMismatches.push({
           table: def.name,
@@ -306,7 +306,7 @@ function databaseHealthCheck(options) {
         healthy: healthy,
         stage: targetStage,
         schemaVersion: MMU_CONFIG.SCHEMA_VERSION,
-        checkedAt: mmuFormatWibIso(),
+        checkedAt: mmuFormatWibIso_(),
         tableSummary: tableSummary,
         missingTables: missingTables,
         headerMismatches: headerMismatches,
@@ -335,8 +335,8 @@ function databaseHealthCheck(options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuInspectHeaders: mmuInspectHeaders,
-    initializeDatabase: initializeDatabase,
-    databaseHealthCheck: databaseHealthCheck
+    mmuInspectHeaders: mmuInspectHeaders_,
+    initializeDatabase: initializeDatabase_,
+    databaseHealthCheck: databaseHealthCheck_
   };
 }

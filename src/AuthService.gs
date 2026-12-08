@@ -9,22 +9,22 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
   var _dbAuth = require('./DatabaseService.gs');
   var _authz = require('./AuthorizationService.gs');
   var MMU_CONFIG = _cfgAuth.MMU_CONFIG;
-  var mmuNewUuid = _cfgAuth.mmuNewUuid;
-  var mmuGenerateId = _cfgAuth.mmuGenerateId;
-  var mmuFormatWibIso = _cfgAuth.mmuFormatWibIso;
-  var mmuSha256Hex = _cfgAuth.mmuSha256Hex;
-  var mmuConstantTimeEqual = _cfgAuth.mmuConstantTimeEqual;
-  var mmuNormalizeBoolean = _cfgAuth.mmuNormalizeBoolean;
-  var mmuNormalizeEmail = _cfgAuth.mmuNormalizeEmail;
-  var mmuGetOrCreateAuthPepper = _cfgAuth.mmuGetOrCreateAuthPepper;
-  var mmuRepoReadAll = _dbAuth.mmuRepoReadAll;
-  var mmuRepoGetById = _dbAuth.mmuRepoGetById;
-  var mmuRepoInsert = _dbAuth.mmuRepoInsert;
-  var mmuGetAuthCache = _authz.mmuGetAuthCache;
-  var mmuNowMs = _authz.mmuNowMs;
-  var mmuSanitizeUserForClient = _authz.mmuSanitizeUserForClient;
-  var mmuRequireUser = _authz.mmuRequireUser;
-  var mmuRequireRole = _authz.mmuRequireRole;
+  var mmuNewUuid_ = _cfgAuth.mmuNewUuid;
+  var mmuGenerateId_ = _cfgAuth.mmuGenerateId;
+  var mmuFormatWibIso_ = _cfgAuth.mmuFormatWibIso;
+  var mmuSha256Hex_ = _cfgAuth.mmuSha256Hex;
+  var mmuConstantTimeEqual_ = _cfgAuth.mmuConstantTimeEqual;
+  var mmuNormalizeBoolean_ = _cfgAuth.mmuNormalizeBoolean;
+  var mmuNormalizeEmail_ = _cfgAuth.mmuNormalizeEmail;
+  var mmuGetOrCreateAuthPepper_ = _cfgAuth.mmuGetOrCreateAuthPepper;
+  var mmuRepoReadAll_ = _dbAuth.mmuRepoReadAll;
+  var mmuRepoGetById_ = _dbAuth.mmuRepoGetById;
+  var mmuRepoInsert_ = _dbAuth.mmuRepoInsert;
+  var mmuGetAuthCache_ = _authz.mmuGetAuthCache;
+  var mmuNowMs_ = _authz.mmuNowMs;
+  var mmuSanitizeUserForClient_ = _authz.mmuSanitizeUserForClient;
+  var mmuRequireUser_ = _authz.mmuRequireUser;
+  var mmuRequireRole_ = _authz.mmuRequireRole;
   var MMU_ROLES = _authz.MMU_ROLES;
 }
 
@@ -32,8 +32,8 @@ if (typeof require === 'function' && typeof module !== 'undefined') {
  * Menghasilkan kode OTP numerik 6 digit secara acak di server.
  * @return {string}
  */
-function mmuGenerateOtpCode() {
-  var seedHex = mmuSha256Hex(mmuNewUuid() + ':' + Date.now() + ':' + Math.random());
+function mmuGenerateOtpCode_() {
+  var seedHex = mmuSha256Hex_(mmuNewUuid_() + ':' + Date.now() + ':' + Math.random());
   var num = parseInt(seedHex.slice(0, 8), 16) % 1000000;
   var str = String(num);
   while (str.length < MMU_CONFIG.AUTH.OTP_LENGTH) {
@@ -50,9 +50,9 @@ function mmuGenerateOtpCode() {
  * @param {string} reason
  * @param {Object=} options
  */
-function mmuLogAuthAudit(actorUserId, action, entityId, reason, options) {
+function mmuLogAuthAudit_(actorUserId, action, entityId, reason, options) {
   try {
-    mmuRepoInsert('AUDIT_LOG', {
+    mmuRepoInsert_('AUDIT_LOG', {
       actor_user_id: actorUserId || 'ANONYMOUS',
       action: action,
       entity_type: 'AUTH_SESSION',
@@ -74,7 +74,7 @@ function mmuLogAuthAudit(actorUserId, action, entityId, reason, options) {
  * @param {number} ttlMinutes
  * @param {Object=} options
  */
-function mmuDispatchOtpEmail(recipientEmail, fullName, otpCode, ttlMinutes, options) {
+function mmuDispatchOtpEmail_(recipientEmail, fullName, otpCode, ttlMinutes, options) {
   var opts = options || {};
   var subject = '[MMU] Kode Verifikasi Login (OTP)';
   var body = [
@@ -104,12 +104,12 @@ function mmuDispatchOtpEmail(recipientEmail, fullName, otpCode, ttlMinutes, opti
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function requestEmailOtp(emailInput, options) {
-  var requestId = mmuNewUuid();
+function requestEmailOtp_(emailInput, options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
 
   try {
-    var email = mmuNormalizeEmail(emailInput);
+    var email = mmuNormalizeEmail_(emailInput);
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return {
         ok: false,
@@ -119,10 +119,10 @@ function requestEmailOtp(emailInput, options) {
       };
     }
 
-    var cache = mmuGetAuthCache(opts);
-    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
-    var nowMs = mmuNowMs(opts);
-    var emailHash = mmuSha256Hex(pepper + ':EMAIL:' + email);
+    var cache = mmuGetAuthCache_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(opts.properties);
+    var nowMs = mmuNowMs_(opts);
+    var emailHash = mmuSha256Hex_(pepper + ':EMAIL:' + email);
 
     // Rate limit 1: cooldown antar request OTP
     var cooldownKey = 'MMU_OTP_CD_' + emailHash;
@@ -158,17 +158,17 @@ function requestEmailOtp(emailInput, options) {
     }
 
     // Cari user di server USERS
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var matchedUser = null;
     for (var i = 0; i < users.length; i++) {
-      if (mmuNormalizeEmail(users[i].email) === email) {
+      if (mmuNormalizeEmail_(users[i].email) === email) {
         matchedUser = users[i];
         break;
       }
     }
 
-    if (!matchedUser || !mmuNormalizeBoolean(matchedUser.active)) {
-      mmuLogAuthAudit(
+    if (!matchedUser || !mmuNormalizeBoolean_(matchedUser.active)) {
+      mmuLogAuthAudit_(
         matchedUser ? matchedUser.user_id : 'ANONYMOUS',
         'AUTH_OTP_DENIED',
         emailHash.slice(0, 12),
@@ -186,13 +186,13 @@ function requestEmailOtp(emailInput, options) {
       };
     }
 
-    var otpCode = mmuGenerateOtpCode();
-    var challengeId = mmuNewUuid();
-    var salt = mmuNewUuid();
-    var otpHash = mmuSha256Hex(pepper + ':' + challengeId + ':' + email + ':' + salt + ':' + otpCode);
+    var otpCode = mmuGenerateOtpCode_();
+    var challengeId = mmuNewUuid_();
+    var salt = mmuNewUuid_();
+    var otpHash = mmuSha256Hex_(pepper + ':' + challengeId + ':' + email + ':' + salt + ':' + otpCode);
     var expiresAtMs = nowMs + MMU_CONFIG.AUTH.OTP_TTL_SECONDS * 1000;
 
-    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex(pepper + ':' + challengeId);
+    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex_(pepper + ':' + challengeId);
     cache.put(
       challengeKey,
       JSON.stringify({
@@ -211,15 +211,15 @@ function requestEmailOtp(emailInput, options) {
     cache.put(hourBucketKey, String(hourCount + 1), 3600);
 
     var ttlMinutes = Math.round(MMU_CONFIG.AUTH.OTP_TTL_SECONDS / 60);
-    mmuDispatchOtpEmail(email, matchedUser.full_name, otpCode, ttlMinutes, opts);
-    mmuLogAuthAudit(matchedUser.user_id, 'AUTH_OTP_SENT', challengeId, 'OTP login dikirim ke email terdaftar', opts);
+    mmuDispatchOtpEmail_(email, matchedUser.full_name, otpCode, ttlMinutes, opts);
+    mmuLogAuthAudit_(matchedUser.user_id, 'AUTH_OTP_SENT', challengeId, 'OTP login dikirim ke email terdaftar', opts);
 
     return {
       ok: true,
       data: {
         challengeId: challengeId,
         email: email,
-        expiresAt: mmuFormatWibIso(new Date(expiresAtMs)),
+        expiresAt: mmuFormatWibIso_(new Date(expiresAtMs)),
         ttlMinutes: ttlMinutes
       },
       error: null,
@@ -243,12 +243,12 @@ function requestEmailOtp(emailInput, options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
-  var requestId = mmuNewUuid();
+function verifyEmailOtp_(emailInput, otpCodeInput, challengeIdInput, options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
 
   try {
-    var email = mmuNormalizeEmail(emailInput);
+    var email = mmuNormalizeEmail_(emailInput);
     var otpCode = String(otpCodeInput || '').trim();
     var challengeId = String(challengeIdInput || '').trim();
 
@@ -261,9 +261,9 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
       };
     }
 
-    var cache = mmuGetAuthCache(opts);
-    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
-    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex(pepper + ':' + challengeId);
+    var cache = mmuGetAuthCache_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(opts.properties);
+    var challengeKey = 'MMU_OTP_CH_' + mmuSha256Hex_(pepper + ':' + challengeId);
     var rawChallenge = cache.get(challengeKey);
 
     if (!rawChallenge) {
@@ -276,7 +276,7 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
     }
 
     var challenge = JSON.parse(rawChallenge);
-    var nowMs = mmuNowMs(opts);
+    var nowMs = mmuNowMs_(opts);
 
     if (nowMs > challenge.expiresAtMs) {
       cache.remove(challengeKey);
@@ -297,14 +297,14 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
       };
     }
 
-    var candidateHash = mmuSha256Hex(
+    var candidateHash = mmuSha256Hex_(
       pepper + ':' + challengeId + ':' + email + ':' + challenge.salt + ':' + otpCode
     );
-    if (!mmuConstantTimeEqual(candidateHash, challenge.otpHash)) {
+    if (!mmuConstantTimeEqual_(candidateHash, challenge.otpHash)) {
       var nextAttempts = Number(challenge.attempts || 0) + 1;
       if (nextAttempts >= MMU_CONFIG.AUTH.OTP_MAX_VERIFY_ATTEMPTS) {
         cache.remove(challengeKey);
-        mmuLogAuthAudit(challenge.userId, 'AUTH_OTP_LOCKED', challengeId, 'Batas percobaan OTP terlampaui', opts);
+        mmuLogAuthAudit_(challenge.userId, 'AUTH_OTP_LOCKED', challengeId, 'Batas percobaan OTP terlampaui', opts);
         return {
           ok: false,
           data: null,
@@ -333,7 +333,7 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
     cache.remove(challengeKey);
 
     // Muat ulang user aktif dari server USERS
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var user = null;
     for (var i = 0; i < users.length; i++) {
       if (users[i].user_id === challenge.userId) {
@@ -342,8 +342,8 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
       }
     }
 
-    if (!user || !mmuNormalizeBoolean(user.active)) {
-      mmuLogAuthAudit(challenge.userId, 'AUTH_LOGIN_BLOCKED_INACTIVE', challengeId, 'Akun dinonaktifkan', opts);
+    if (!user || !mmuNormalizeBoolean_(user.active)) {
+      mmuLogAuthAudit_(challenge.userId, 'AUTH_LOGIN_BLOCKED_INACTIVE', challengeId, 'Akun dinonaktifkan', opts);
       return {
         ok: false,
         data: null,
@@ -352,11 +352,11 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
       };
     }
 
-    var sessionToken = mmuNewUuid() + '-' + mmuNewUuid();
-    var sessionId = mmuGenerateId('SES');
+    var sessionToken = mmuNewUuid_() + '-' + mmuNewUuid_();
+    var sessionId = mmuGenerateId_('SES');
     var sessionTtl = opts.sessionTtlSeconds || MMU_CONFIG.AUTH.SESSION_TTL_SECONDS;
     var sessionExpiresAtMs = nowMs + sessionTtl * 1000;
-    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + sessionToken);
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex_(pepper + ':' + sessionToken);
 
     cache.put(
       sessionKey,
@@ -369,15 +369,15 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
       sessionTtl
     );
 
-    mmuLogAuthAudit(user.user_id, 'AUTH_LOGIN_SUCCESS', sessionId, 'Login OTP berhasil', opts);
+    mmuLogAuthAudit_(user.user_id, 'AUTH_LOGIN_SUCCESS', sessionId, 'Login OTP berhasil', opts);
 
     return {
       ok: true,
       data: {
         sessionToken: sessionToken,
         sessionId: sessionId,
-        expiresAt: mmuFormatWibIso(new Date(sessionExpiresAtMs)),
-        user: mmuSanitizeUserForClient(user)
+        expiresAt: mmuFormatWibIso_(new Date(sessionExpiresAtMs)),
+        user: mmuSanitizeUserForClient_(user)
       },
       error: null,
       requestId: requestId
@@ -399,16 +399,16 @@ function verifyEmailOtp(emailInput, otpCodeInput, challengeIdInput, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function getCurrentSession(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   try {
-    var ctx = mmuRequireUser(sessionToken, options);
+    var ctx = mmuRequireUser_(sessionToken, options);
     return {
       ok: true,
       data: {
         authenticated: true,
         sessionId: ctx.session.sessionId,
-        expiresAt: mmuFormatWibIso(new Date(ctx.session.expiresAtMs)),
-        user: mmuSanitizeUserForClient(ctx.user)
+        expiresAt: mmuFormatWibIso_(new Date(ctx.session.expiresAtMs)),
+        user: mmuSanitizeUserForClient_(ctx.user)
       },
       error: null,
       requestId: requestId
@@ -430,23 +430,23 @@ function getCurrentSession(sessionToken, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function logoutSession(sessionToken, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
     var token = String(sessionToken || '').trim();
     if (!token) {
       return { ok: true, data: { loggedOut: true }, error: null, requestId: requestId };
     }
-    var cache = mmuGetAuthCache(opts);
-    var pepper = mmuGetOrCreateAuthPepper(opts.properties);
-    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + token);
+    var cache = mmuGetAuthCache_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(opts.properties);
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex_(pepper + ':' + token);
     var raw = cache.get(sessionKey);
     cache.remove(sessionKey);
 
     if (raw) {
       try {
         var parsed = JSON.parse(raw);
-        mmuLogAuthAudit(parsed.userId, 'AUTH_LOGOUT', parsed.sessionId || '', 'Logout oleh pengguna', opts);
+        mmuLogAuthAudit_(parsed.userId, 'AUTH_LOGOUT', parsed.sessionId || '', 'Logout oleh pengguna', opts);
       } catch (ignoreParse) {
         // Abaikan jika payload korup
       }
@@ -475,10 +475,10 @@ function logoutSession(sessionToken, options) {
  * @param {string} pepper
  * @return {string}
  */
-function mmuHashPassword(password, salt, pepper) {
-  var h = mmuSha256Hex(pepper + ':' + salt + ':' + String(password));
+function mmuHashPassword_(password, salt, pepper) {
+  var h = mmuSha256Hex_(pepper + ':' + salt + ':' + String(password));
   for (var i = 0; i < 200; i++) {
-    h = mmuSha256Hex(h + ':' + salt);
+    h = mmuSha256Hex_(h + ':' + salt);
   }
   return h;
 }
@@ -488,7 +488,7 @@ function mmuHashPassword(password, salt, pepper) {
  * @param {Object=} options
  * @return {Object}
  */
-function mmuGetAuthProperties(options) {
+function mmuGetAuthProperties_(options) {
   var opts = options || {};
   if (opts.properties) return opts.properties;
   if (typeof PropertiesService !== 'undefined') {
@@ -503,19 +503,19 @@ function mmuGetAuthProperties(options) {
  * @param {string} rawPassword
  * @param {Object=} options
  */
-function mmuStorePasswordHash(userId, rawPassword, options) {
+function mmuStorePasswordHash_(userId, rawPassword, options) {
   var pwd = String(rawPassword || '');
   if (pwd.length < 8) {
     throw new Error('Password minimal 8 karakter.');
   }
-  var props = mmuGetAuthProperties(options);
-  var pepper = mmuGetOrCreateAuthPepper(props);
-  var salt = mmuNewUuid();
-  var hash = mmuHashPassword(pwd, salt, pepper);
+  var props = mmuGetAuthProperties_(options);
+  var pepper = mmuGetOrCreateAuthPepper_(props);
+  var salt = mmuNewUuid_();
+  var hash = mmuHashPassword_(pwd, salt, pepper);
   props.setProperty('MMU_PWD_' + userId, JSON.stringify({
     salt: salt,
     hash: hash,
-    updatedAt: mmuFormatWibIso()
+    updatedAt: mmuFormatWibIso_()
   }));
 }
 
@@ -526,11 +526,11 @@ function mmuStorePasswordHash(userId, rawPassword, options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function loginWithPassword(emailInput, passwordInput, options) {
-  var requestId = mmuNewUuid();
+function loginWithPassword_(emailInput, passwordInput, options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var email = mmuNormalizeEmail(emailInput);
+    var email = mmuNormalizeEmail_(emailInput);
     var password = String(passwordInput || '');
     if (!email || !password) {
       return {
@@ -541,11 +541,11 @@ function loginWithPassword(emailInput, passwordInput, options) {
       };
     }
 
-    var cache = mmuGetAuthCache(opts);
-    var props = mmuGetAuthProperties(opts);
-    var pepper = mmuGetOrCreateAuthPepper(props);
-    var nowMs = mmuNowMs(opts);
-    var emailHash = mmuSha256Hex(pepper + ':PWDFAIL:' + email);
+    var cache = mmuGetAuthCache_(opts);
+    var props = mmuGetAuthProperties_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(props);
+    var nowMs = mmuNowMs_(opts);
+    var emailHash = mmuSha256Hex_(pepper + ':PWDFAIL:' + email);
     var lockKey = 'MMU_PWD_FAIL_' + emailHash;
     var failCount = Number(cache.get(lockKey) || '0');
 
@@ -561,18 +561,18 @@ function loginWithPassword(emailInput, passwordInput, options) {
       };
     }
 
-    var users = mmuRepoReadAll('USERS', opts);
+    var users = mmuRepoReadAll_('USERS', opts);
     var user = null;
     for (var i = 0; i < users.length; i++) {
-      if (mmuNormalizeEmail(users[i].email) === email) {
+      if (mmuNormalizeEmail_(users[i].email) === email) {
         user = users[i];
         break;
       }
     }
 
-    if (!user || !mmuNormalizeBoolean(user.active)) {
+    if (!user || !mmuNormalizeBoolean_(user.active)) {
       cache.put(lockKey, String(failCount + 1), 300);
-      mmuLogAuthAudit(
+      mmuLogAuthAudit_(
         user ? user.user_id : 'ANONYMOUS',
         'AUTH_PASSWORD_DENIED',
         emailHash.slice(0, 12),
@@ -601,10 +601,10 @@ function loginWithPassword(emailInput, passwordInput, options) {
     }
 
     var pwdObj = JSON.parse(rawPwdRecord);
-    var candidateHash = mmuHashPassword(password, pwdObj.salt, pepper);
-    if (!mmuConstantTimeEqual(candidateHash, pwdObj.hash)) {
+    var candidateHash = mmuHashPassword_(password, pwdObj.salt, pepper);
+    if (!mmuConstantTimeEqual_(candidateHash, pwdObj.hash)) {
       cache.put(lockKey, String(failCount + 1), 300);
-      mmuLogAuthAudit(user.user_id, 'AUTH_PASSWORD_FAILED', user.user_id, 'Password salah', opts);
+      mmuLogAuthAudit_(user.user_id, 'AUTH_PASSWORD_FAILED', user.user_id, 'Password salah', opts);
       return {
         ok: false,
         data: null,
@@ -615,11 +615,11 @@ function loginWithPassword(emailInput, passwordInput, options) {
 
     cache.remove(lockKey);
 
-    var sessionToken = mmuNewUuid() + '-' + mmuNewUuid();
-    var sessionId = mmuGenerateId('SES');
+    var sessionToken = mmuNewUuid_() + '-' + mmuNewUuid_();
+    var sessionId = mmuGenerateId_('SES');
     var sessionTtl = opts.sessionTtlSeconds || MMU_CONFIG.AUTH.SESSION_TTL_SECONDS;
     var sessionExpiresAtMs = nowMs + sessionTtl * 1000;
-    var sessionKey = 'MMU_SESS_' + mmuSha256Hex(pepper + ':' + sessionToken);
+    var sessionKey = 'MMU_SESS_' + mmuSha256Hex_(pepper + ':' + sessionToken);
 
     cache.put(
       sessionKey,
@@ -632,15 +632,15 @@ function loginWithPassword(emailInput, passwordInput, options) {
       sessionTtl
     );
 
-    mmuLogAuthAudit(user.user_id, 'AUTH_PASSWORD_LOGIN_SUCCESS', sessionId, 'Login email & password berhasil', opts);
+    mmuLogAuthAudit_(user.user_id, 'AUTH_PASSWORD_LOGIN_SUCCESS', sessionId, 'Login email & password berhasil', opts);
 
     return {
       ok: true,
       data: {
         sessionToken: sessionToken,
         sessionId: sessionId,
-        expiresAt: mmuFormatWibIso(new Date(sessionExpiresAtMs)),
-        user: mmuSanitizeUserForClient(user)
+        expiresAt: mmuFormatWibIso_(new Date(sessionExpiresAtMs)),
+        user: mmuSanitizeUserForClient_(user)
       },
       error: null,
       requestId: requestId
@@ -664,19 +664,19 @@ function loginWithPassword(emailInput, passwordInput, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function setUserPassword(sessionToken, targetUserId, newPassword, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    mmuRequireRole_(ctx.user, [MMU_ROLES.MANAGER]);
 
-    var target = mmuRepoGetById('USERS', targetUserId, opts);
+    var target = mmuRepoGetById_('USERS', targetUserId, opts);
     if (!target) {
       return { ok: false, data: null, error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' }, requestId: requestId };
     }
 
-    mmuStorePasswordHash(target.user_id, newPassword, opts);
-    mmuLogAuthAudit(ctx.user.user_id, 'AUTH_PASSWORD_SET', target.user_id, 'Password diatur oleh Manager', opts);
+    mmuStorePasswordHash_(target.user_id, newPassword, opts);
+    mmuLogAuthAudit_(ctx.user.user_id, 'AUTH_PASSWORD_SET', target.user_id, 'Password diatur oleh Manager', opts);
 
     return { ok: true, data: { updated: true, user_id: target.user_id }, error: null, requestId: requestId };
   } catch (err) {
@@ -698,24 +698,24 @@ function setUserPassword(sessionToken, targetUserId, newPassword, options) {
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
 function changeMyPassword(sessionToken, currentPassword, newPassword, options) {
-  var requestId = mmuNewUuid();
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
-    var ctx = mmuRequireUser(sessionToken, opts);
-    var props = mmuGetAuthProperties(opts);
-    var pepper = mmuGetOrCreateAuthPepper(props);
+    var ctx = mmuRequireUser_(sessionToken, opts);
+    var props = mmuGetAuthProperties_(opts);
+    var pepper = mmuGetOrCreateAuthPepper_(props);
     var rawPwdRecord = props.getProperty('MMU_PWD_' + ctx.user.user_id);
 
     if (rawPwdRecord) {
       var pwdObj = JSON.parse(rawPwdRecord);
-      var currentHash = mmuHashPassword(String(currentPassword || ''), pwdObj.salt, pepper);
-      if (!mmuConstantTimeEqual(currentHash, pwdObj.hash)) {
+      var currentHash = mmuHashPassword_(String(currentPassword || ''), pwdObj.salt, pepper);
+      if (!mmuConstantTimeEqual_(currentHash, pwdObj.hash)) {
         return { ok: false, data: null, error: { code: 'INVALID_CREDENTIALS', message: 'Password saat ini salah.' }, requestId: requestId };
       }
     }
 
-    mmuStorePasswordHash(ctx.user.user_id, newPassword, opts);
-    mmuLogAuthAudit(ctx.user.user_id, 'AUTH_PASSWORD_CHANGED', ctx.user.user_id, 'Password diubah oleh pengguna', opts);
+    mmuStorePasswordHash_(ctx.user.user_id, newPassword, opts);
+    mmuLogAuthAudit_(ctx.user.user_id, 'AUTH_PASSWORD_CHANGED', ctx.user.user_id, 'Password diubah oleh pengguna', opts);
 
     return { ok: true, data: { updated: true }, error: null, requestId: requestId };
   } catch (err) {
@@ -735,15 +735,15 @@ function changeMyPassword(sessionToken, currentPassword, newPassword, options) {
  * @param {Object=} options
  * @return {{ ok: boolean, data: Object|null, error: Object|null, requestId: string }}
  */
-function setupUserPasswordFromIde(emailInput, newPassword, options) {
-  var requestId = mmuNewUuid();
+function setupUserPasswordFromIde_(emailInput, newPassword, options) {
+  var requestId = mmuNewUuid_();
   var opts = options || {};
   try {
     if (!opts.skipOwnerCheck && typeof Session !== 'undefined') {
       var activeEmail = '';
       var effectiveEmail = '';
-      try { activeEmail = mmuNormalizeEmail(Session.getActiveUser().getEmail()); } catch (e1) { activeEmail = ''; }
-      try { effectiveEmail = mmuNormalizeEmail(Session.getEffectiveUser().getEmail()); } catch (e2) { effectiveEmail = ''; }
+      try { activeEmail = mmuNormalizeEmail_(Session.getActiveUser().getEmail()); } catch (e1) { activeEmail = ''; }
+      try { effectiveEmail = mmuNormalizeEmail_(Session.getEffectiveUser().getEmail()); } catch (e2) { effectiveEmail = ''; }
       if (!effectiveEmail || activeEmail !== effectiveEmail) {
         return {
           ok: false,
@@ -754,15 +754,15 @@ function setupUserPasswordFromIde(emailInput, newPassword, options) {
       }
     }
 
-    var email = mmuNormalizeEmail(emailInput);
-    var users = mmuRepoReadAll('USERS', opts);
-    var user = users.find(function (u) { return mmuNormalizeEmail(u.email) === email; });
+    var email = mmuNormalizeEmail_(emailInput);
+    var users = mmuRepoReadAll_('USERS', opts);
+    var user = users.find(function (u) { return mmuNormalizeEmail_(u.email) === email; });
     if (!user) {
       return { ok: false, data: null, error: { code: 'USER_NOT_FOUND', message: 'Email tidak ditemukan di tab USERS.' }, requestId: requestId };
     }
 
-    mmuStorePasswordHash(user.user_id, newPassword, opts);
-    mmuLogAuthAudit('SYSTEM_IDE', 'AUTH_PASSWORD_SET', user.user_id, 'Password diatur via GAS IDE', opts);
+    mmuStorePasswordHash_(user.user_id, newPassword, opts);
+    mmuLogAuthAudit_('SYSTEM_IDE', 'AUTH_PASSWORD_SET', user.user_id, 'Password diatur via GAS IDE', opts);
 
     return { ok: true, data: { user_id: user.user_id, email: user.email }, error: null, requestId: requestId };
   } catch (err) {
@@ -777,13 +777,13 @@ function setupUserPasswordFromIde(emailInput, newPassword, options) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    mmuGenerateOtpCode: mmuGenerateOtpCode,
-    requestEmailOtp: requestEmailOtp,
-    verifyEmailOtp: verifyEmailOtp,
-    loginWithPassword: loginWithPassword,
+    mmuGenerateOtpCode: mmuGenerateOtpCode_,
+    requestEmailOtp: requestEmailOtp_,
+    verifyEmailOtp: verifyEmailOtp_,
+    loginWithPassword: loginWithPassword_,
     setUserPassword: setUserPassword,
     changeMyPassword: changeMyPassword,
-    setupUserPasswordFromIde: setupUserPasswordFromIde,
+    setupUserPasswordFromIde: setupUserPasswordFromIde_,
     getCurrentSession: getCurrentSession,
     logoutSession: logoutSession
   };
