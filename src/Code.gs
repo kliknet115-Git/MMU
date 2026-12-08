@@ -192,3 +192,32 @@ function abnormalityTriage(sessionToken, reportId, decision, payload) {
 function recurringCreate(sessionToken, payload) {
   return createRecurringTemplate(sessionToken, payload);
 }
+
+// === STAGE 6: TELEGRAM PAIRING & NOTIFICATION STATUS ===
+
+function telegramGeneratePairingCode(sessionToken) {
+  return generateTelegramPairingCode(sessionToken);
+}
+
+function telegramDisconnect(sessionToken, targetUserId) {
+  return disconnectTelegram(sessionToken, targetUserId);
+}
+
+function telegramGetAdminStatus(sessionToken) {
+  return getNotificationAdminStatus(sessionToken);
+}
+
+function telegramSendTestReminder(sessionToken, messageText) {
+  var ctx = mmuRequireUser(sessionToken);
+  mmuRequireRole(ctx.user, [MMU_ROLES.MANAGER]);
+  var queued = enqueueNotification({
+    idempotency_key: 'MANUAL_TEST:' + ctx.user.user_id + ':' + Date.now(),
+    recipient_user_id: ctx.user.user_id,
+    event_type: 'MANUAL_TEST',
+    entity_type: 'SYSTEM',
+    entity_id: 'TEST',
+    message_text: String(messageText || '[MMU] Pesan uji Telegram Stage 6.')
+  });
+  var processed = processNotificationQueue();
+  return { ok: true, data: { queued: queued, processed: processed.data }, error: null, requestId: mmuNewUuid() };
+}

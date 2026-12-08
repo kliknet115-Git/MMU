@@ -75,6 +75,26 @@ function setupDevDriveFolderId(folderId) {
 }
 
 /**
+ * Menginisialisasi tabel sampai Stage 6 (menambahkan TELEGRAM_LINK_CODES, NOTIFICATION_QUEUE, NOTIFICATION_LOG).
+ * @return {Object}
+ */
+function initStage6Database() {
+  var res = initializeDatabase({ maxStage: 6 });
+  Logger.log(JSON.stringify(res, null, 2));
+  return res;
+}
+
+/**
+ * Menyiapkan trigger terjadwal Stage 6 secara idempotent.
+ * @return {Object}
+ */
+function initStage6Triggers() {
+  var res = setupStage6Triggers();
+  Logger.log(JSON.stringify(res, null, 2));
+  return res;
+}
+
+/**
  * Mengisi data dummy sintetis Stage 1 secara idempotent.
  * @return {Object}
  */

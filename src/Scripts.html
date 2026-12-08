@@ -782,6 +782,7 @@
       var tskView = document.getElementById('tasksManageView');
       var blkView = document.getElementById('blockersManageView');
       var abnView = document.getElementById('abnormalityManageView');
+      var tgView = document.getElementById('telegramSettingsView');
       var secView = document.getElementById('secondaryPagePlaceholder');
 
       mgrView.hidden = true;
@@ -791,7 +792,14 @@
       tskView.hidden = true;
       blkView.hidden = true;
       abnView.hidden = true;
+      tgView.hidden = true;
       secView.hidden = true;
+
+      if (state.activeTab === 'profile' || state.activeTab === 'settings') {
+        tgView.hidden = false;
+        renderTelegramSettingsView(role);
+        return;
+      }
 
       if (state.activeTab === 'targets' || state.activeTab === 'my_targets') {
         tgtView.hidden = false;
@@ -841,6 +849,36 @@
         techView.hidden = false;
         renderTechnicianDashboard();
       }
+    }
+
+    function renderTelegramSettingsView(role) {
+      var el = document.getElementById('telegramSettingsView');
+      var u = state.user || {};
+      var linked = u.telegram_link_status === 'LINKED';
+      var pairHtml =
+        '<div class="panel" style="margin-bottom:16px;">' +
+          '<h2 class="panel-title" style="margin-bottom:6px;">Koneksi Telegram</h2>' +
+          '<p class="panel-sub" style="margin-bottom:12px;">Status saat ini: <strong>' + (linked ? 'TERHUBUNG' : 'BELUM TERHUBUNG') + '</strong></p>' +
+          '<div class="task-card-actions">' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.stage6.generatePairing()">Buat Kode Pairing (10 Menit)</button>' +
+            (linked ? '<button type="button" class="btn btn-danger-outline" onclick="MMU.stage6.disconnect()">Putuskan Telegram</button>' : '') +
+          '</div>' +
+          '<div id="tgPairingOutput" class="alert-inline ok" hidden style="margin-top:12px;"></div>' +
+        '</div>';
+
+      var adminHtml = role === 'MANAGER' && !state.isLocalPreview
+        ? '<div class="panel">' +
+            '<h2 class="panel-title" style="margin-bottom:6px;">Admin Antrean Notifikasi Telegram</h2>' +
+            '<p class="panel-sub" style="margin-bottom:12px;">Pesan di mode TEST hanya dikirim ke MMU_TELEGRAM_TEST_CHAT_ID.</p>' +
+            '<div class="task-card-actions">' +
+              '<button type="button" class="btn btn-outline" onclick="MMU.stage6.loadAdminStatus()">Muat Status Antrean</button>' +
+              '<button type="button" class="btn btn-navy" onclick="MMU.stage6.sendTest()">Kirim Pesan Uji</button>' +
+            '</div>' +
+            '<pre id="tgAdminOutput" hidden style="margin-top:12px;background:#F1F5F9;padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;"></pre>' +
+          '</div>'
+        : '';
+
+      el.innerHTML = pairHtml + adminHtml;
     }
 
     function renderBlockersView(role) {
@@ -1195,6 +1233,39 @@
           callGas('abnormalityTriage', [getSessionToken(), reportId, 'REJECT', { triage_note: note }], function () {
             showToast('Laporan ditolak dengan alasan.');
             loadLiveStage4Data();
+          });
+        }
+      },
+      stage6: {
+        generatePairing: function () {
+          callGas('telegramGeneratePairingCode', [getSessionToken()], function (data) {
+            var box = document.getElementById('tgPairingOutput');
+            box.hidden = false;
+            box.innerHTML = 'Kirim perintah berikut ke bot Telegram MMU dalam ' + data.ttlMinutes + ' menit:<br><strong>' + esc(data.commandExample) + '</strong>';
+          });
+        },
+        disconnect: function () {
+          callGas('telegramDisconnect', [getSessionToken()], function () {
+            showToast('Koneksi Telegram diputuskan.');
+            if (state.user) state.user.telegram_link_status = 'UNLINKED';
+            renderTelegramSettingsView(state.user.role);
+          });
+        },
+        loadAdminStatus: function () {
+          callGas('telegramGetAdminStatus', [getSessionToken()], function (data) {
+            var pre = document.getElementById('tgAdminOutput');
+            pre.hidden = false;
+            pre.textContent = JSON.stringify(data, null, 2);
+          });
+        },
+        sendTest: function () {
+          callGas('telegramSendTestReminder', [getSessionToken(), '[MMU] Uji notifikasi Stage 6 dari Web App.'], function (data) {
+            showToast('Pesan uji diproses (lihat status antrean).');
+            var pre = document.getElementById('tgAdminOutput');
+            if (pre) {
+              pre.hidden = false;
+              pre.textContent = JSON.stringify(data, null, 2);
+            }
           });
         }
       }

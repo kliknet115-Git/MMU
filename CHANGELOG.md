@@ -4,6 +4,13 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 6 — Telegram Integration & Reminder Engine (2026-12-08)
+- Memperbarui `src/appsscript.json` dengan scope `script.external_request` dan `script.scriptapp`, serta `src/Config.gs` (`CURRENT_STAGE: 6`, `SCHEMA_VERSION: '1.3.0'`).
+- Menambahkan `src/TelegramService.gs` untuk pairing kode sekali pakai (`/start <code>`), polling `getUpdates` idempotent dengan cursor `MMU_TELEGRAM_LAST_UPDATE_ID`, `/help`, `/status`, disconnect/revoke, dan sanitasi token bot.
+- Menambahkan `src/NotificationService.gs` untuk `NOTIFICATION_QUEUE` & `NOTIFICATION_LOG`, idempotency key, `TEST_MODE` ke test chat, penanganan HTTP 429 (`retry_after`) & error permanen 400/403, serta pemisahan status `API_OK` dari status dibaca.
+- Menambahkan `src/TriggerService.gs` untuk setup trigger terjadwal yang idempotent.
+- Menghubungkan UI pairing Telegram & status admin pada `src/Code.gs`, `src/Index.html`, dan `src/Scripts.html`, serta menambahkan `tests/stage6-telegram.test.mjs`.
+
 ### Stage 5 — My Work, Blockers, Abnormality, & Evidence (2026-12-08)
 - Memperbarui `src/appsscript.json` dengan scope `https://www.googleapis.com/auth/drive` dan `src/Config.gs` (`CURRENT_STAGE: 5`, `SCHEMA_VERSION: '1.2.0'`, `MMU_DRIVE_EVIDENCE_FOLDER_ID`).
 - Menambahkan `initStage5Database()` & `setupDevDriveFolderId()` pada `src/DatabaseTests.gs` untuk menginisialisasi 8 tabel Stage 5 (`TASK_TEMPLATES`, `RECURRING_RULES`, `CHECKLIST_TEMPLATES`, `CHECKLIST_ITEMS`, `TASK_CHECKLIST_RESPONSES`, `TASK_ATTACHMENTS`, `BLOCKERS`, `ABNORMALITY_REPORTS`).
