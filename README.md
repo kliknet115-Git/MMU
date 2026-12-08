@@ -4,7 +4,7 @@ Aplikasi monitoring eksekusi pemeliharaan, kepemilikan tugas, target departemen,
 
 ## Status Saat Ini
 
-- **Stage aktif:** Stage 6 — Telegram Integration & Reminder Engine (Stage 0–5 selesai)
+- **Stage aktif:** Stage 7 — Weekly & Monthly Performance Review (Stage 0–6 selesai)
 - **Keputusan Auth Stage 2:** Verified Email OTP + Server-Side Session (kombinasi akun `@dahana.id` & `@gmail.com`)
 - **Dokumen rujukan utama:**
   - [PRD/MMU_PRD_v1_0.md](PRD/MMU_PRD_v1_0.md)

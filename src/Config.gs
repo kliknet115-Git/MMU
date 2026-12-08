@@ -5,8 +5,8 @@
 
 var MMU_CONFIG = {
   APP_NAME: 'MMU — Maintenance Monitoring Update',
-  CURRENT_STAGE: 6,
-  SCHEMA_VERSION: '1.3.0',
+  CURRENT_STAGE: 7,
+  SCHEMA_VERSION: '1.4.0',
   TIMEZONE: 'Asia/Jakarta',
   PROPERTY_KEYS: {
     ENV: 'MMU_ENV',

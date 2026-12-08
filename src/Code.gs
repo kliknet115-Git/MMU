@@ -221,3 +221,29 @@ function telegramSendTestReminder(sessionToken, messageText) {
   var processed = processNotificationQueue();
   return { ok: true, data: { queued: queued, processed: processed.data }, error: null, requestId: mmuNewUuid() };
 }
+
+// === STAGE 7: WEEKLY & MONTHLY PERFORMANCE REVIEWS ===
+
+function performanceWeeklySummary(sessionToken, subjectUserId, periodStart, periodEnd) {
+  return getWeeklyReviewSummary(sessionToken, subjectUserId, periodStart, periodEnd);
+}
+
+function performanceListReviews(sessionToken) {
+  return listPerformanceReviews(sessionToken);
+}
+
+function performanceCreateReview(sessionToken, payload) {
+  return createPerformanceReview(sessionToken, payload);
+}
+
+function performanceAddComment(sessionToken, reviewId, commentText) {
+  return addEmployeeReviewComment(sessionToken, reviewId, commentText);
+}
+
+function performanceFinalizeReview(sessionToken, reviewId) {
+  return finalizePerformanceReview(sessionToken, reviewId);
+}
+
+function performanceCreateCoaching(sessionToken, payload) {
+  return createCoachingNote(sessionToken, payload);
+}

@@ -783,6 +783,7 @@
       var blkView = document.getElementById('blockersManageView');
       var abnView = document.getElementById('abnormalityManageView');
       var tgView = document.getElementById('telegramSettingsView');
+      var perfView = document.getElementById('performanceView');
       var secView = document.getElementById('secondaryPagePlaceholder');
 
       mgrView.hidden = true;
@@ -793,11 +794,18 @@
       blkView.hidden = true;
       abnView.hidden = true;
       tgView.hidden = true;
+      perfView.hidden = true;
       secView.hidden = true;
 
       if (state.activeTab === 'profile' || state.activeTab === 'settings') {
         tgView.hidden = false;
         renderTelegramSettingsView(role);
+        return;
+      }
+
+      if (state.activeTab === 'performance' || state.activeTab === 'my_performance' || state.activeTab === 'reviews') {
+        perfView.hidden = false;
+        renderPerformanceView(role);
         return;
       }
 
@@ -849,6 +857,36 @@
         techView.hidden = false;
         renderTechnicianDashboard();
       }
+    }
+
+    function renderPerformanceView(role) {
+      var el = document.getElementById('performanceView');
+      var users = (state.liveUsers || []).filter(function (u) { return u.active; });
+      var userOpts = users.map(function (u) {
+        return '<option value="' + esc(u.user_id) + '">' + esc(u.full_name) + ' (' + esc(u.role) + ')</option>';
+      }).join('');
+
+      var createHtml = (role === 'MANAGER' || role === 'OFFICER') && !state.isLocalPreview
+        ? '<div class="panel" style="margin-bottom:16px;">' +
+            '<h2 class="panel-title" style="margin-bottom:6px;">Buat Evaluasi Kinerja Bulanan (Scorecard PRD 5.9)</h2>' +
+            '<p class="panel-sub" style="margin-bottom:12px;">Bobot: Target 30%, Tepat Waktu 20%, Kualitas 20%, Inisiatif (Rubrik) 20%, Disiplin 10%.</p>' +
+            '<div class="section-grid two-col">' +
+              '<div><label class="field-label">Karyawan</label><select id="perfSubject" class="input">' + userOpts + '</select></div>' +
+              '<div><label class="field-label">Skor Inisiatif (0-100, Berbasis Bukti)</label><input id="perfInitScore" class="input" type="number" min="0" max="100" value="80" /></div>' +
+              '<div><label class="field-label">Mulai Periode</label><input id="perfStart" class="input" type="date" value="2026-12-01" /></div>' +
+              '<div><label class="field-label">Akhir Periode</label><input id="perfEnd" class="input" type="date" value="2026-12-31" /></div>' +
+            '</div>' +
+            '<label class="field-label">Ringkasan / Catatan Reviewer</label><input id="perfSummary" class="input" placeholder="Fakta kinerja dan rencana perbaikan" />' +
+            '<button type="button" class="btn btn-primary" onclick="MMU.stage7.createReview()">Hitung &amp; Simpan Draft Evaluasi</button>' +
+          '</div>'
+        : '';
+
+      el.innerHTML = createHtml +
+        '<div class="panel">' +
+          '<div class="panel-header"><h2 class="panel-title">Daftar Evaluasi Kinerja</h2>' +
+          '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.stage7.loadReviews()">Muat Evaluasi</button></div>' +
+          '<div id="perfReviewsList"><p class="panel-sub">Klik "Muat Evaluasi" untuk melihat scorecard dan angka sumber.</p></div>' +
+        '</div>';
     }
 
     function renderTelegramSettingsView(role) {
@@ -1266,6 +1304,55 @@
               pre.hidden = false;
               pre.textContent = JSON.stringify(data, null, 2);
             }
+          });
+        }
+      },
+      stage7: {
+        createReview: function () {
+          callGas('performanceCreateReview', [getSessionToken(), {
+            review_period_type: 'MONTHLY',
+            subject_user_id: document.getElementById('perfSubject').value,
+            period_start: document.getElementById('perfStart').value,
+            period_end: document.getElementById('perfEnd').value,
+            initiative_score: Number(document.getElementById('perfInitScore').value),
+            summary: document.getElementById('perfSummary').value
+          }], function (data) {
+            showToast('Draft evaluasi disimpan. Skor total: ' + data.review.overall_score);
+            MMU.stage7.loadReviews();
+          });
+        },
+        loadReviews: function () {
+          callGas('performanceListReviews', [getSessionToken()], function (data) {
+            var box = document.getElementById('perfReviewsList');
+            var reviews = (data && data.reviews) || [];
+            if (!reviews.length) {
+              box.innerHTML = '<div class="state-box"><p class="state-desc" style="margin:0;">Belum ada evaluasi kinerja.</p></div>';
+              return;
+            }
+            box.innerHTML = '<div class="card-stack">' + reviews.map(function (r) {
+              var commentBtn = '<button type="button" class="btn btn-sm btn-outline" onclick="MMU.stage7.addComment(\'' + esc(r.review_id) + '\')">Klarifikasi</button>';
+              var finBtn = (state.user && (state.user.role === 'MANAGER' || state.user.role === 'OFFICER')) && r.status !== 'FINALIZED'
+                ? '<button type="button" class="btn btn-sm btn-primary" onclick="MMU.stage7.finalize(\'' + esc(r.review_id) + '\')">Finalisasi</button>'
+                : '';
+              return '<article class="task-card"><div class="task-card-top"><h3 class="task-card-title">' + esc(r.review_period_type) + ' (' + esc(r.period_start) + ' s.d. ' + esc(r.period_end) + ') — Skor: ' + esc(r.overall_score) + '</h3><span class="chip chip-status-submitted">' + esc(r.status) + '</span></div>' +
+                '<div class="task-card-loc">Target: ' + esc(r.target_score) + ' • Tepat Waktu: ' + esc(r.on_time_score) + ' • Kualitas: ' + esc(r.quality_score) + ' • Inisiatif: ' + esc(r.initiative_score) + ' • Disiplin: ' + esc(r.discipline_score) + '</div>' +
+                (r.employee_comment ? '<div class="task-card-loc"><strong>Klarifikasi Karyawan:</strong> ' + esc(r.employee_comment) + '</div>' : '') +
+                '<div class="task-card-footer"><span>Subjek: ' + esc(r.subject_user_id) + '</span><div class="task-card-actions">' + commentBtn + finBtn + '</div></div></article>';
+            }).join('') + '</div>';
+          });
+        },
+        addComment: function (reviewId) {
+          var txt = window.prompt('Masukkan komentar/klarifikasi Anda:');
+          if (!txt) return;
+          callGas('performanceAddComment', [getSessionToken(), reviewId, txt], function () {
+            showToast('Klarifikasi disimpan.');
+            MMU.stage7.loadReviews();
+          });
+        },
+        finalize: function (reviewId) {
+          callGas('performanceFinalizeReview', [getSessionToken(), reviewId], function () {
+            showToast('Evaluasi difinalisasi.');
+            MMU.stage7.loadReviews();
           });
         }
       }

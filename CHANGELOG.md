@@ -4,6 +4,12 @@ Semua perubahan penting pada proyek **MMU (Maintenance Monitoring Update)** dica
 
 ## [Unreleased]
 
+### Stage 7 — Weekly & Monthly Performance Review (2026-12-08)
+- Memperbarui `src/Config.gs` (`CURRENT_STAGE: 7`, `SCHEMA_VERSION: '1.4.0'`) dan menambahkan `initStage7Database()` pada `src/DatabaseTests.gs` untuk tabel `PERFORMANCE_REVIEWS` dan `COACHING_NOTES`.
+- Menambahkan `src/PerformanceService.gs` untuk ringkasan mingguan (`getWeeklyReviewSummary`), scorecard bulanan dengan bobot PRD 5.9 (30/20/20/20/10) dan transparansi angka sumber, pengecualian tugas `CANCELLED`, penandaan hambatan terdokumentasi, klarifikasi karyawan, finalisasi review, dan catatan coaching.
+- Menghubungkan endpoint & tampilan **Kinerja / Evaluasi** pada `src/Code.gs`, `src/Index.html`, dan `src/Scripts.html`.
+- Menambahkan pengujian rumus hitungan manual & otorisasi pada `tests/stage7-performance.test.mjs`.
+
 ### Stage 6 — Telegram Integration & Reminder Engine (2026-12-08)
 - Memperbarui `src/appsscript.json` dengan scope `script.external_request` dan `script.scriptapp`, serta `src/Config.gs` (`CURRENT_STAGE: 6`, `SCHEMA_VERSION: '1.3.0'`).
 - Menambahkan `src/TelegramService.gs` untuk pairing kode sekali pakai (`/start <code>`), polling `getUpdates` idempotent dengan cursor `MMU_TELEGRAM_LAST_UPDATE_ID`, `/help`, `/status`, disconnect/revoke, dan sanitasi token bot.

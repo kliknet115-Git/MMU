@@ -95,6 +95,16 @@ function initStage6Triggers() {
 }
 
 /**
+ * Menginisialisasi tabel sampai Stage 7 (menambahkan PERFORMANCE_REVIEWS dan COACHING_NOTES).
+ * @return {Object}
+ */
+function initStage7Database() {
+  var res = initializeDatabase({ maxStage: 7 });
+  Logger.log(JSON.stringify(res, null, 2));
+  return res;
+}
+
+/**
  * Mengisi data dummy sintetis Stage 1 secara idempotent.
  * @return {Object}
  */
